@@ -1,8 +1,16 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
 import { RoleProvider } from '../../lib/RoleContext';
+
+const MENU = [
+  { href: '/admin', label: 'Rekap UMKM', icon: '🏠', exact: true },
+  { href: '/admin/wilayah', label: 'Rekap Wilayah', icon: '🗺️' },
+  { href: '/admin/program', label: 'Program', icon: '📋' },
+  { href: '/admin/statistik', label: 'Statistik', icon: '📊' },
+];
 
 export default function AdminLayout({ children }) {
   const router = useRouter();
@@ -10,6 +18,8 @@ export default function AdminLayout({ children }) {
   const [checking, setChecking] = useState(true);
   const [user, setUser] = useState(null);
   const [role, setRole] = useState(null);
+  const [namaProfil, setNamaProfil] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (pathname === '/admin/login') { setChecking(false); return; }
@@ -26,6 +36,7 @@ export default function AdminLayout({ children }) {
         .eq('id', data.session.user.id)
         .single();
       setRole(profile?.role || 'viewer'); // kalau profil tidak ketemu, anggap paling aman: viewer
+      setNamaProfil(profile?.nama || '');
       setChecking(false);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -33,6 +44,8 @@ export default function AdminLayout({ children }) {
     });
     return () => listener.subscription.unsubscribe();
   }, [pathname]);
+
+  useEffect(() => { setMenuOpen(false); }, [pathname]);
 
   async function logout() {
     await supabase.auth.signOut();
@@ -45,49 +58,67 @@ export default function AdminLayout({ children }) {
 
   const isAdmin = role === 'admin';
   const isViewer = role === 'viewer';
+  const tampilNama = namaProfil || (user?.email || '').split('@')[0];
+  const inisial = (tampilNama || '?').trim().charAt(0).toUpperCase();
+
+  function aktif(item) {
+    return item.exact ? pathname === item.href : pathname.startsWith(item.href);
+  }
 
   return (
-    <div>
-      <header className="no-print" style={{
-        background: 'var(--teal-900)', color: '#fff', padding: '14px 24px',
-        display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10,
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <img src="/logo-master.png" alt="Logo LPB" style={{ width: 38, height: 38 }} />
+    <div className="app-shell">
+      {/* Top bar khusus layar kecil */}
+      <div className="no-print app-topbar">
+        <button className="app-burger" onClick={() => setMenuOpen(true)} aria-label="Buka menu">☰</button>
+        <span className="app-topbar-title">SI-PROFIL</span>
+      </div>
+      {menuOpen && <div className="no-print app-backdrop" onClick={() => setMenuOpen(false)} />}
+
+      <aside className={`no-print app-sidebar ${menuOpen ? 'open' : ''}`}>
+        <div className="side-brand">
+          <img src="/logo-master.png" alt="Logo LPB" />
           <div>
-            <div style={{ fontFamily: 'Fraunces, serif', fontSize: 18 }}>SI-PROFIL</div>
-            <div style={{ fontSize: 11, color: 'var(--gold-100)', fontFamily: 'JetBrains Mono, monospace' }}>Dashboard Fasilitator</div>
+            <div className="side-brand-name">SI-PROFIL</div>
+            <div className="side-brand-sub">Dashboard Fasilitator</div>
           </div>
-          {isViewer && (
-            <span style={{
-              background: 'var(--gold-500)', color: '#3a2a05', fontSize: 10.5, fontWeight: 800,
-              padding: '4px 10px', borderRadius: 20, marginLeft: 4,
-            }}>
-              👁 MODE LIHAT SAJA
-            </span>
-          )}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <a href="/admin" style={{ color: '#fff', fontSize: 12.5, textDecoration: 'none', opacity: 0.9 }}>Rekap UMKM</a>
-          <a href="/admin/wilayah" style={{ color: '#fff', fontSize: 12.5, textDecoration: 'none', opacity: 0.9 }}>Rekap Wilayah</a>
-          <a href="/admin/program" style={{ color: '#fff', fontSize: 12.5, textDecoration: 'none', opacity: 0.9 }}>Program</a>
-          <a href="/admin/statistik" style={{ color: '#fff', fontSize: 12.5, textDecoration: 'none', opacity: 0.9 }}>Statistik</a>
-          <span style={{ fontSize: 11.5, color: 'var(--gold-100)' }}>{user?.email}</span>
-          <button onClick={logout} style={{ background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 8, padding: '8px 14px', fontSize: 13 }}>
-            Keluar
-          </button>
+
+        <div className="side-group">Umum</div>
+        <nav className="side-nav">
+          {MENU.map((item) => (
+            <Link key={item.href} href={item.href} className={`side-link ${aktif(item) ? 'active' : ''}`}>
+              <span className="side-ico">{item.icon}</span>
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div style={{ flex: 1 }} />
+
+        {isViewer && <div className="side-viewer">👁 Mode lihat saja</div>}
+
+        <div className="side-user">
+          <div className="side-avatar">{inisial}</div>
+          <div className="side-user-info">
+            <div className="side-user-name">{tampilNama}</div>
+            <div className="side-user-mail">{user?.email}</div>
+          </div>
         </div>
-      </header>
-      {isViewer && (
-        <div className="no-print" style={{ background: 'var(--gold-100)', color: '#6b4e10', fontSize: 12.5, padding: '8px 24px', textAlign: 'center', fontWeight: 600 }}>
-          Anda login sebagai Tim CSR PAMA INDO — akses lihat saja, tidak bisa menambah/mengubah/menghapus data.
-        </div>
-      )}
-      <main style={{ padding: '24px' }}>
-        <RoleProvider value={{ role, isAdmin, isViewer }}>
-          {children}
-        </RoleProvider>
-      </main>
+        <button className="side-logout" onClick={logout}>↪ Keluar</button>
+      </aside>
+
+      <div className="app-main">
+        {isViewer && (
+          <div className="no-print viewer-banner">
+            Anda login sebagai Tim CSR PAMA INDO — akses lihat saja, tidak bisa menambah/mengubah/menghapus data.
+          </div>
+        )}
+        <main className="app-content">
+          <RoleProvider value={{ role, isAdmin, isViewer }}>
+            {children}
+          </RoleProvider>
+        </main>
+      </div>
     </div>
   );
 }
