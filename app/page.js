@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { supabase } from '../lib/supabase';
 import './landing.css';
 
 const PILAR = [
@@ -13,8 +12,6 @@ const PILAR = [
   { ico: 'account_balance_wallet', warna: 'd', judul: 'Pembiayaan', teks: 'Pencatatan dukungan pembiayaan bagi UMKM binaan yang siap naik kelas.', foot: 'Menuju mandiri' },
 ];
 
-const IKON_BIDANG = { Kuliner: 'restaurant', Pertanian: 'agriculture', Kerajinan: 'palette', Perikanan: 'set_meal', Peternakan: 'pets', Perkebunan: 'park', 'Jamur Tiram': 'eco', Jasa: 'handyman', Lainnya: 'category' };
-
 const FAQ = [
   { q: 'Bagaimana cara mendaftar sebagai UMKM binaan?', a: 'Tekan tombol "Mulai Formulir Pendaftaran" lalu isi lima langkah: profil usaha, legalitas, produk, kemasan, dan program pelatihan. Isian Anda tersimpan otomatis di perangkat, jadi bisa dilanjutkan bila terputus.' },
   { q: 'Setelah mendaftar, bagaimana saya memperbarui data?', a: 'Di akhir pendaftaran Anda menerima link pribadi dan QR. Buka link itu kapan saja untuk memperbarui data usaha dan mengisi omzet bulan berjalan, tanpa perlu password.' },
@@ -22,23 +19,10 @@ const FAQ = [
   { q: 'Siapa yang bisa melihat data usaha saya?', a: 'Data usaha tidak ditampilkan untuk umum. Yang bisa melihatnya hanya tim LPB (mengelola data) dan tim CSR Pama (melihat saja), setelah login.' },
 ];
 
-function angka(n) {
-  return new Intl.NumberFormat('id-ID').format(n || 0);
-}
-
 export default function LandingPage() {
   const router = useRouter();
-  const [stat, setStat] = useState(null);
   const [tautan, setTautan] = useState('');
   const [galat, setGalat] = useState('');
-
-  useEffect(() => {
-    let batal = false;
-    supabase.rpc('statistik_publik').then(({ data, error }) => {
-      if (!batal && !error && data && typeof data === 'object') setStat(data);
-    });
-    return () => { batal = true; };
-  }, []);
 
   function bukaData(e) {
     e.preventDefault();
@@ -50,9 +34,6 @@ export default function LandingPage() {
     setGalat('');
     router.push(`/f/${cocok[1]}/${cocok[2]}`);
   }
-
-  const bidang = stat?.bidang || [];
-  const maksBidang = Math.max(1, ...bidang.map((b) => b.jumlah));
 
   return (
     <div className="lp">
@@ -67,8 +48,8 @@ export default function LandingPage() {
           </div>
           <nav className="lp-nav">
             <a className="on" href="#">Beranda</a>
-            <a href="#pembinaan">Pembinaan</a>
-            {bidang.length > 0 && <a href="#sektor">Bidang Usaha</a>}
+            <a href="#tentang">Tentang LPB</a>
+            <a href="#pembinaan">Metode Pembinaan</a>
             <a href="#faq">Pertanyaan Umum</a>
           </nav>
           <Link href="/admin/login" className="lp-btn-login">
@@ -87,7 +68,7 @@ export default function LandingPage() {
                 <span>PORTAL RESMI LPB PAMA BESSAI BERINTA</span>
               </div>
               <div className="lp-ribbon-r">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><i className="lp-dot" /> DATA TAHUN {stat?.tahun || 2026}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><i className="lp-dot" /> DATA TAHUN 2026</span>
                 <span>•</span>
                 <span>KOTA BONTANG • KALIMANTAN TIMUR</span>
               </div>
@@ -102,9 +83,10 @@ export default function LandingPage() {
             <div className="lp-emblem">
               <span className="ms" style={{ fontSize: 18, color: 'var(--primary)' }}>account_balance</span>
               <span className="t">SI-PROFIL • LPB Pama Bessai Berinta</span>
-              <span className="b">Aktif {stat?.tahun || 2026}</span>
+              <span className="b">Aktif 2026</span>
             </div>
             <h1 className="lp-h1">Sistem Informasi Profil <em>UMKM Binaan</em></h1>
+            <div className="lp-slogan-line"><span /><b>Beri Kail, Bukan Ikan</b><span /></div>
             <p className="lp-sub">
               Satu tempat untuk mencatat profil usaha, legalitas, produk, omzet bulanan, dan program pembinaan UMKM binaan LPB Pama Bessai Berinta di Kota Bontang.
             </p>
@@ -165,54 +147,44 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {stat && (
-          <section className="sec">
-            <div className="wrap">
-              <div className="lp-panel">
-                <div className="lp-panel-head">
-                  <div>
-                    <div className="lp-eyebrow"><i /> Ringkasan Pembinaan</div>
-                    <h3>Kinerja Pembinaan LPB Pama Bessai Berinta</h3>
-                  </div>
-                  <div className="lp-sync"><span className="ms">sync</span> Data tahun {stat.tahun}</div>
-                </div>
-                <div className="lp-metrics">
-                  <div className="lp-metric">
-                    <div className="lp-metric-top"><span>UMKM Binaan</span><span className="ms" style={{ color: 'var(--secondary)' }}>storefront</span></div>
-                    <div><div className="lp-metric-num" style={{ color: 'var(--secondary)' }}>{angka(stat.total_umkm)}</div><div className="lp-metric-cap">Terdaftar di SI-PROFIL</div></div>
-                    <div className="lp-metric-foot">Seluruh bidang usaha</div>
-                  </div>
-                  <div className="lp-metric">
-                    <div className="lp-metric-top"><span>Berstatus Aktif</span><span className="ms" style={{ color: 'var(--primary)' }}>check_circle</span></div>
-                    <div><div className="lp-metric-num" style={{ color: 'var(--primary)' }}>{angka(stat.aktif)}</div><div className="lp-metric-cap">Mengikuti program di tahun {stat.tahun}</div></div>
-                    <div className="lp-metric-foot">Dihitung per tahun</div>
-                  </div>
-                  <div className="lp-metric">
-                    <div className="lp-metric-top"><span>Wilayah Terjangkau</span><span className="ms" style={{ color: 'var(--tertiary)' }}>location_on</span></div>
-                    <div><div className="lp-metric-num" style={{ color: 'var(--tertiary)' }}>{angka(stat.wilayah)}</div><div className="lp-metric-cap">Wilayah di Kota Bontang</div></div>
-                    <div className="lp-metric-foot">Sebaran usaha binaan</div>
-                  </div>
-                  <div className="lp-metric">
-                    <div className="lp-metric-top"><span>Program {stat.tahun}</span><span className="ms">auto_graph</span></div>
-                    <div><div className="lp-metric-num">{angka(stat.program_selesai)} / {angka(stat.program_total)}</div><div className="lp-metric-cap">Program sudah terlaksana</div></div>
-                    <div className="lp-metric-foot">{angka(stat.program_berjalan)} sedang berjalan</div>
-                  </div>
-                </div>
+        <section id="tentang" className="sec">
+          <div className="wrap lp-about">
+            <div className="lp-about-l">
+              <span className="lp-pill gold" style={{ width: 'fit-content' }}><span className="ms">info</span> Tentang Kami</span>
+              <h2>Apa itu LPB Pama Bessai Berinta?</h2>
+              <p className="d">
+                LPB (Lembaga Pengembangan Bisnis) Pama Bessai Berinta adalah lembaga pendamping yang membina pelaku UMKM di Kota Bontang, Kalimantan Timur. Tim fasilitator LPB mendata usaha, mendampingi langsung, dan melaporkan hasil pembinaan kepada tim CSR Pama.
+              </p>
+              <p className="d">Usaha binaan LPB tersebar di enam sektor:</p>
+              <div className="lp-chips">
+                {['Padi Organik', 'Kuliner', 'Jahe Merah', 'Rumput Laut', 'Peternakan', 'Kerajinan'].map((x) => <span key={x}>{x}</span>)}
               </div>
             </div>
-          </section>
-        )}
+            <div className="lp-slogan-card">
+              <span className="ms" style={{ fontSize: 28, color: 'var(--primary-ct)' }}>phishing</span>
+              <div className="k">Prinsip Kami</div>
+              <h3>&ldquo;Beri Kail, Bukan Ikan&rdquo;</h3>
+              <p>Bantuan sesaat habis dalam sehari. Karena itu LPB membekali pelaku usaha dengan kemampuan, legalitas, dan kebiasaan mencatat usaha, supaya mereka mampu berdiri sendiri dan terus berkembang.</p>
+            </div>
+          </div>
+        </section>
 
         <section id="pembinaan" className="sec">
           <div className="wrap lp-edit">
             <div className="lp-edit-l">
               <span className="lp-pill teal" style={{ width: 'fit-content' }}><span className="ms">school</span> Metode Pembinaan</span>
-              <h2>Dari Pendataan hingga Kemandirian Usaha</h2>
-              <p className="d">LPB Pama Bessai Berinta mendampingi pelaku usaha mikro di Kota Bontang lewat empat jenis program, dan setiap keikutsertaan tercatat di profil UMKM.</p>
+              <h2>Seperti Apa Metode Pembinaannya?</h2>
+              <p className="d">Pembinaan berjalan bertahap lewat empat jenis program. Setiap keikutsertaan tercatat di profil UMKM, dan tingkat kemandirian usaha dinilai setiap tahun.</p>
               <div className="lp-steps">
                 <div className="lp-step"><div className="lp-step-n">1</div><div><b>Daftar</b><span>Isi formulir lima langkah.</span></div></div>
                 <div className="lp-step"><div className="lp-step-n">2</div><div><b>Terima link dan QR pribadi</b><span>Dipakai untuk memperbarui data dan mencatat kehadiran.</span></div></div>
                 <div className="lp-step"><div className="lp-step-n">3</div><div><b>Perbarui tiap bulan</b><span>Isi omzet bulan berjalan dan ikuti program pembinaan.</span></div></div>
+              </div>
+              <div className="lp-ladder">
+                <div className="lp-ladder-t">Tangga kelas kemandirian</div>
+                <div className="lp-ladder-r">
+                  {['Pemula', 'Madya', 'Pra Mandiri', 'Mandiri'].map((x, i) => <span key={x} style={{ '--i': i }}>{x}</span>)}
+                </div>
               </div>
             </div>
             <div className="lp-pillars">
@@ -230,30 +202,6 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
-
-        {bidang.length > 0 && (
-          <section id="sektor" className="lp-band">
-            <div className="wrap">
-              <div className="lp-band-head">
-                <span className="k">Sebaran Usaha</span>
-                <h2>UMKM Binaan menurut Bidang Usaha</h2>
-              </div>
-              <div className="lp-sectors">
-                {bidang.map((b) => (
-                  <div key={b.nama} className="lp-sector">
-                    <div className="lp-sector-top">
-                      <span className="ms">{IKON_BIDANG[b.nama] || 'category'}</span>
-                      <span className="lp-sector-n">{angka(b.jumlah)}</span>
-                    </div>
-                    <h4>{b.nama}</h4>
-                    <div className="lp-bar"><i style={{ width: `${Math.max(4, (b.jumlah / maksBidang) * 100)}%` }} /></div>
-                    <small>{Math.round((b.jumlah / stat.total_umkm) * 100)}% dari seluruh UMKM binaan</small>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-        )}
 
         <section id="faq" className="lp-faq-wrap">
           <div className="lp-faq-head">
