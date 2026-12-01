@@ -605,3 +605,156 @@ tbody tr:hover { background: var(--cream); cursor: pointer; }
 @media print { .prog-detail > summary { display: none; } .prog-detail:not([open]) > .tbl-wrap { display: block; } }
 @media (max-width: 900px) { .stat-grid.six { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .dash .stat-value { white-space: normal; font-size: 18px; } }
+
+/* =====================================================================
+   v3 — gerak halus & kedalaman lembut
+   ===================================================================== */
+.app-shell {
+  --bg: #f3f5f2;
+  --shadow-sm: 0 1px 2px rgba(16, 32, 28, 0.04), 0 1px 3px rgba(16, 32, 28, 0.05);
+  --shadow-md: 0 2px 4px rgba(16, 32, 28, 0.04), 0 8px 24px rgba(16, 32, 28, 0.07);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --radius: 14px;
+  scroll-behavior: smooth;
+}
+.app-shell .app-topbar-title { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; letter-spacing: 0.02em; }
+
+/* Sidebar: penanda aktif bergaris, hover lembut */
+.app-shell .app-sidebar { background: linear-gradient(180deg, #0c4142 0%, #0a3536 100%); }
+.app-shell .side-link { position: relative; transition: background 0.2s var(--ease), color 0.2s var(--ease), padding 0.2s var(--ease); }
+.app-shell .side-link:hover { background: rgba(255,255,255,0.06); color: #fff; }
+.app-shell .side-link::before {
+  content: ''; position: absolute; left: -14px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0;
+  background: var(--gold-500); transform: scaleY(0); transition: transform 0.25s var(--ease);
+}
+.app-shell .side-link.active::before { transform: scaleY(1); }
+.app-shell .side-logout { transition: background 0.2s var(--ease), border-color 0.2s var(--ease); }
+.app-shell .side-logout:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.28); }
+
+/* Kartu & panel: bayangan tipis, bukan garis tebal */
+.app-shell .stat, .app-shell .panel {
+  border-color: rgba(16, 32, 28, 0.06); box-shadow: var(--shadow-sm); border-radius: var(--radius);
+  transition: box-shadow 0.3s var(--ease), transform 0.3s var(--ease);
+}
+.app-shell .stat:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+.stat-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.stat-icon {
+  width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0;
+  background: var(--accent-soft); color: var(--accent); margin: -2px -2px 0 0;
+}
+.dash .stat { gap: 6px; }
+.dash .stat-value { font-family: 'Plus Jakarta Sans', sans-serif; font-variant-numeric: tabular-nums; }
+.stat-delta { display: inline-flex; align-self: flex-start; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; }
+.stat-delta.up { background: var(--good-soft); }
+.stat-delta.down { background: var(--bad-soft); }
+
+/* Tombol & kontrol */
+.app-shell .btn-secondary, .app-shell .btn-ghost, .app-shell .btn-primary { transition: background 0.2s var(--ease), box-shadow 0.2s var(--ease), transform 0.15s var(--ease); }
+.app-shell .btn-secondary { box-shadow: var(--shadow-sm); }
+.app-shell .btn-secondary:active, .app-shell .btn-primary:active { transform: scale(0.98); }
+.app-shell :focus-visible { outline: 2px solid var(--chart-1); outline-offset: 2px; border-radius: 8px; }
+
+.seg { position: relative; display: inline-flex; background: #e7ebe5; border-radius: 10px; padding: 3px; gap: 2px; }
+.seg button {
+  position: relative; z-index: 1; border: none; background: transparent; padding: 6px 15px; border-radius: 8px;
+  font-size: 13px; font-weight: 600; color: var(--ink-soft); transition: color 0.25s var(--ease);
+}
+.seg button:hover { color: var(--ink); }
+.seg button.on { color: var(--ink); }
+.seg-thumb {
+  position: absolute; top: 3px; bottom: 3px; left: 3px; border-radius: 8px; background: var(--paper);
+  box-shadow: 0 1px 2px rgba(16,32,28,0.08), 0 2px 6px rgba(16,32,28,0.06);
+  transition: transform 0.35s var(--ease), width 0.35s var(--ease);
+}
+.seg.small button { padding: 4px 11px; font-size: 12px; }
+
+/* Masuk halaman: muncul bertahap */
+@keyframes naik-masuk { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.dash-body > *, .dash-body .stat-grid > .stat, .reveal { animation: naik-masuk 0.55s var(--ease) both; }
+.dash-body .stat-grid > .stat:nth-child(2) { animation-delay: 0.04s; }
+.dash-body .stat-grid > .stat:nth-child(3) { animation-delay: 0.08s; }
+.dash-body .stat-grid > .stat:nth-child(4) { animation-delay: 0.12s; }
+.dash-body .stat-grid > .stat:nth-child(5) { animation-delay: 0.16s; }
+.dash-body .stat-grid > .stat:nth-child(6) { animation-delay: 0.2s; }
+.dash-body > :nth-child(2) { animation-delay: 0.12s; }
+.dash-body > :nth-child(3) { animation-delay: 0.2s; }
+.dash-body > :nth-child(4) { animation-delay: 0.26s; }
+.dash-body > :nth-child(5) { animation-delay: 0.32s; }
+.dash-body > .stat-grid { animation: none; }
+.dash-body { transition: opacity 0.25s var(--ease); }
+.dash-body.is-loading { opacity: 0.55; pointer-events: none; }
+.page > .page-head, .page > .stat-grid, .page > .panel, .page > .grid-2 { animation: naik-masuk 0.5s var(--ease) both; }
+.page > .stat-grid { animation-delay: 0.05s; }
+.page > .panel, .page > .grid-2 { animation-delay: 0.1s; }
+
+/* Skeleton berkilau */
+@keyframes kilau { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.skeleton {
+  background: linear-gradient(90deg, #eceee9 25%, #f6f7f4 50%, #eceee9 75%) !important; background-size: 200% 100% !important;
+  animation: kilau 1.4s ease-in-out infinite; border: none !important; box-shadow: none !important;
+}
+.spinner {
+  display: inline-block; width: 16px; height: 16px; margin-left: 12px; vertical-align: 3px; border-radius: 50%;
+  border: 2px solid var(--accent-soft); border-top-color: var(--chart-1); animation: putar 0.7s linear infinite;
+}
+@keyframes putar { to { transform: rotate(360deg); } }
+
+/* Grafik: garis tergambar, area memudar, tooltip meluncur */
+@keyframes gambar-garis { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes pudar { from { opacity: 0; } to { opacity: 1; } }
+.chart-line { stroke-dasharray: 1; animation: gambar-garis 1.1s var(--ease) both; }
+.chart-area { animation: pudar 0.9s ease 0.35s both; }
+.chart-dot { transition: r 0.18s var(--ease); }
+.chart-cross { stroke: var(--ink-faint); stroke-width: 1; stroke-dasharray: 3 3; transition: transform 0.15s var(--ease), opacity 0.15s ease; }
+.chart-tick { transition: fill 0.15s ease; }
+.chart-tick.on { fill: var(--ink); font-weight: 600; }
+.line-chart .chart-tooltip { top: 0; left: 0; opacity: 0; transition: transform 0.18s var(--ease), opacity 0.15s ease; }
+.chart-tooltip.show { opacity: 1; }
+.chart-tooltip { border-color: rgba(16,32,28,0.08); box-shadow: 0 10px 30px rgba(16,32,28,0.14); border-radius: 12px; }
+.seg-bar { border-radius: 6px; }
+.seg-bar > div { flex-basis: 0; transition: flex-grow 0.8s var(--ease), opacity 0.15s ease; }
+.bar-list-fill, .meter-fill { transition: width 0.8s var(--ease); }
+.bar-list-track { height: 10px; border-radius: 5px; }
+.bar-list-fill { border-radius: 5px; }
+.bar-list-row { transition: background 0.15s ease; border-radius: 8px; }
+
+/* Kelas & ringkasan program */
+.kelas-grid > div { padding: 6px 8px; margin: -6px -8px; border-radius: 8px; transition: background 0.15s ease; }
+.kelas-grid > div:hover { background: #f5f7f4; }
+.mini-stats > div { background: #f6f8f5; border-radius: 10px; padding: 10px 12px; }
+.mini-stats { border-top: none; padding-top: 4px; }
+.prog-sum-item { transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease); background: #fbfcfa; }
+.prog-sum-item:hover { border-color: rgba(23,122,126,0.3); box-shadow: var(--shadow-sm); }
+.prog-toggle {
+  display: inline-flex; align-items: center; gap: 6px; border: none; background: transparent; color: var(--accent);
+  font-size: 13px; font-weight: 600; padding: 6px 10px; margin-left: -10px; border-radius: 8px; transition: background 0.2s var(--ease);
+}
+.prog-toggle:hover { background: var(--accent-soft); }
+.prog-toggle svg { transition: transform 0.3s var(--ease); }
+.prog-toggle.open svg { transform: rotate(90deg); }
+.collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.45s var(--ease), opacity 0.3s ease; opacity: 0; }
+.collapse.open { grid-template-rows: 1fr; opacity: 1; }
+.collapse-inner { overflow: hidden; min-height: 0; }
+.collapse.open .collapse-inner { padding-top: 8px; }
+
+/* Tabel: baris lebih lega, hover halus */
+.tbl th { background: #f8f9f7; }
+.tbl tbody tr { transition: background 0.15s ease; }
+.tbl tbody tr:hover { background: #f6f8f5; }
+.tbl tbody tr:last-child td { border-bottom: none; }
+.pill { letter-spacing: 0.01em; }
+
+@media print {
+  .collapse { grid-template-rows: 1fr; opacity: 1; }
+  .dash-body > *, .stat, .reveal, .chart-line, .chart-area { animation: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart-line { stroke-dasharray: none; }
+  .seg-thumb, .collapse { transition: none; }
+}
+.prog-detail .collapse { margin: 0 -22px; }
+.prog-detail .tbl-wrap { margin: 0; }
+@media (max-width: 520px) { .prog-detail .collapse { margin: 0 -16px; } }
+.app-shell .segmented { background: #e7ebe5; border-radius: 10px; }
+.app-shell .segmented button { border-radius: 8px; transition: background 0.25s var(--ease), color 0.25s var(--ease), box-shadow 0.25s var(--ease); }
+.app-shell .segmented button:hover:not(.on) { color: var(--ink); background: rgba(255,255,255,0.45); }

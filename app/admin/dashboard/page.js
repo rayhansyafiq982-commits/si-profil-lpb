@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { LineChart, Legend, Meter, SegmentedBar, BarList } from '../../../components/Charts';
+import { CountUp, Segmented, Collapse } from '../../../components/Motion';
 import Icon from '../../../components/Icon';
 import { BULAN, angka, rupiahRingkas, persen, selisihPersen } from '../../../lib/format';
 
@@ -36,11 +37,14 @@ function Delta({ nilai, satuan = '%', label }) {
   );
 }
 
-function Kpi({ label, value, delta, sub, info }) {
+function Kpi({ label, icon, num, fmt = angka, value, delta, sub, info }) {
   return (
     <div className="stat" title={info}>
-      <div className="stat-label">{label}{info && <Icon name="info" size={13} style={{ marginLeft: 4, verticalAlign: -2, opacity: 0.55 }} />}</div>
-      <div className="stat-value">{value}</div>
+      <div className="stat-top">
+        <div className="stat-label">{label}{info && <Icon name="info" size={13} style={{ marginLeft: 4, verticalAlign: -2, opacity: 0.5 }} />}</div>
+        {icon && <span className="stat-icon"><Icon name={icon} size={17} /></span>}
+      </div>
+      <div className="stat-value">{num != null ? <CountUp value={num} format={fmt} /> : value}</div>
       {delta}
       {sub && <div className="stat-sub">{sub}</div>}
     </div>
@@ -52,15 +56,24 @@ export default function DashboardCSR() {
   const [error, setError] = useState('');
   const [tahun, setTahun] = useState(2026);
   const [penilai, setPenilai] = useState('PAMA');
-  const d = cache[tahun];
+  const [tampil, setTampil] = useState(null);
+  const [bukaProgram, setBukaProgram] = useState(false);
+  const d = cache[tahun] || tampil;
+  const memuat = !cache[tahun];
 
+  // Ambil tahun terpilih dulu, lalu tahun lain di belakang layar supaya pindah tab terasa instan.
   useEffect(() => {
-    if (cache[tahun]) return;
-    supabase.rpc('dashboard_csr', { p_tahun: tahun }).then(({ data, error: e }) => {
-      if (e) setError('Data dashboard tidak bisa dimuat. Coba muat ulang halaman.');
-      else setCache((c) => ({ ...c, [tahun]: data }));
+    let batal = false;
+    const ambil = (t) => supabase.rpc('dashboard_csr', { p_tahun: t }).then(({ data, error: e }) => {
+      if (batal) return;
+      if (e) { if (t === 2026) setError('Data dashboard tidak bisa dimuat. Coba muat ulang halaman.'); return; }
+      setCache((c) => ({ ...c, [t]: data }));
     });
-  }, [tahun, cache]);
+    ambil(2026).then(() => TAHUN.filter((t) => t !== 2026).forEach(ambil));
+    return () => { batal = true; };
+  }, []);
+
+  useEffect(() => { if (cache[tahun]) setTampil(cache[tahun]); }, [cache, tahun]);
 
   const r = useMemo(() => {
     if (!d) return null;
@@ -77,7 +90,7 @@ export default function DashboardCSR() {
     const selesai = program.filter((p) => p.status === 'Sudah Terlaksana').length;
     const kelasKini = KELAS.map((k) => ({
       label: k, color: WARNA_KELAS[k],
-      value: (d.kelas || []).filter((x) => x.tahun === tahun && x.penilai === penilai && x.kelas === k).reduce((s, x) => s + x.n, 0),
+      value: (d.kelas || []).filter((x) => x.tahun === d.tahun && x.penilai === penilai && x.kelas === k).reduce((s, x) => s + x.n, 0),
     }));
     const kanal = (d.kanal || []).filter((k) => Number(k.nilai) > 0);
     const pb = d.penjualan_bulanan || [];
@@ -97,26 +110,22 @@ export default function DashboardCSR() {
       berjalan: maxLapor > 0 || (d.peserta_unik || 0) > 0,
       belumLengkap: bulan.map((b, i) => (b.umkm > 0 && !sebanding.includes(i) ? i : null)).filter((i) => i != null),
     };
-  }, [d, tahun, penilai]);
+  }, [d, penilai]);
 
   function unduhProgram() {
     const header = ['Tahun', 'Kategori', 'Program', 'Sektor', 'Status', 'Target UMKM', 'UMKM Peserta'];
-    const rows = r.program.map((p) => [tahun, p.kategori, p.nama, p.sektor || '', p.status, p.target ?? '', p.peserta]);
+    const rows = r.program.map((p) => [d.tahun, p.kategori, p.nama, p.sektor || '', p.status, p.target ?? '', p.peserta]);
     const csv = [header, ...rows].map((x) => x.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `SI-PROFIL_program_${tahun}.csv`;
+    a.download = `SI-PROFIL_program_${d.tahun}.csv`;
     a.click();
   }
 
   const tabs = (
     <div className="page-actions no-print">
-      <div className="segmented" role="tablist" aria-label="Pilih tahun">
-        {TAHUN.map((t) => (
-          <button key={t} role="tab" aria-selected={t === tahun} className={t === tahun ? 'on' : ''} onClick={() => setTahun(t)}>{t}</button>
-        ))}
-      </div>
+      <Segmented label="Pilih tahun" value={tahun} onChange={setTahun} options={TAHUN.map((t) => ({ value: t, label: String(t) }))} />
       <button className="btn-secondary btn-sm" onClick={() => window.print()}><Icon name="cetak" size={16} /> PDF</button>
     </div>
   );
@@ -126,11 +135,13 @@ export default function DashboardCSR() {
     return (
       <div className="page">
         <header className="page-head"><div><div className="eyebrow">Dashboard CSR PAMA</div><h1>Kinerja UMKM Binaan {tahun}</h1></div>{tabs}</header>
-        <div className="stat-grid six">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="stat skeleton-pulse" style={{ height: 104 }} />)}</div>
+        <div className="stat-grid six">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="stat skeleton" style={{ height: 112 }} />)}</div>
+        <div className="dash-row"><div className="panel skeleton" style={{ height: 330 }} /><div className="panel skeleton" style={{ height: 330 }} /></div>
       </div>
     );
   }
 
+  const th = d.tahun;
   const periode = rentang(r.sebanding);
   const totalKelas = r.kelasKini.reduce((s, k) => s + k.value, 0);
   const grupProgram = KATEGORI.map((k) => ({ kategori: k, items: r.program.filter((p) => p.kategori === k) })).filter((g) => g.items.length);
@@ -147,37 +158,39 @@ export default function DashboardCSR() {
       <header className="page-head">
         <div>
           <div className="eyebrow">Dashboard CSR PAMA</div>
-          <h1>Kinerja UMKM Binaan {tahun}</h1>
+          <h1>Kinerja UMKM Binaan {th}{memuat && <span className="spinner" aria-label="Memuat" />}</h1>
           <p className="page-sub">LPB Pama Bessai Berinta · data per {diperbarui}</p>
         </div>
         {tabs}
       </header>
 
+      <div className={`dash-body ${memuat ? 'is-loading' : ''}`} key={th}>
+
       {!r.berjalan ? (
         <>
           <div className="stat-grid four">
-            <Kpi label="Program direncanakan" value={angka(r.program.length)}
+            <Kpi label="Program direncanakan" icon="program" num={r.program.length} fmt={(v) => angka(Math.round(v))}
               sub={grupProgram.map((g) => `${g.items.length} ${g.kategori.toLowerCase()}`).join(' · ')} />
-            <Kpi label="Target keikutsertaan" value={`${angka(r.targetTotal)} UMKM`} sub="AP & Budget Plan B" />
-            <Kpi label="UMKM binaan" value={angka(d.umkm.terdaftar)} />
-            <Kpi label={`UMKM aktif ${tahun - 1}`} value={angka(d.umkm.aktif_lalu)} sub="Basis awal tahun" />
+            <Kpi label="Target keikutsertaan" icon="target" num={r.targetTotal} fmt={(v) => `${angka(Math.round(v))} UMKM`} sub="AP & Budget Plan B" />
+            <Kpi label="UMKM binaan" icon="umkm" num={d.umkm.terdaftar} fmt={(v) => angka(Math.round(v))} />
+            <Kpi label={`UMKM aktif ${th - 1}`} icon="aktif" num={d.umkm.aktif_lalu} fmt={(v) => angka(Math.round(v))} sub="Basis awal tahun" />
           </div>
         </>
       ) : (
         <div className="stat-grid six">
-          <Kpi label="UMKM binaan" value={angka(d.umkm.terdaftar)} sub={`+${angka(d.umkm.baru)} baru di ${tahun}`} />
-          <Kpi label="UMKM aktif" value={angka(d.umkm.aktif)} info="Ikut minimal satu program di tahun ini"
-            delta={<Delta nilai={d.umkm.aktif_lalu ? d.umkm.aktif - d.umkm.aktif_lalu : null} satuan="n" label={`vs ${tahun - 1}`} />} />
-          <Kpi label={`Omzet ${periode}`} value={rupiahRingkas(r.omzet)}
-            info={`Total omzet UMKM yang melapor, ${periode} ${tahun}`}
-            delta={<Delta nilai={selisihPersen(r.omzet, r.omzetLalu)} label={`vs ${tahun - 1}`} />} />
-          <Kpi label={`Laba ${periode}`} value={rupiahRingkas(r.laba)}
+          <Kpi label="UMKM binaan" icon="umkm" num={d.umkm.terdaftar} fmt={(v) => angka(Math.round(v))} sub={`+${angka(d.umkm.baru)} baru di ${th}`} />
+          <Kpi label="UMKM aktif" icon="aktif" num={d.umkm.aktif} fmt={(v) => angka(Math.round(v))} info="Ikut minimal satu program di tahun ini"
+            delta={<Delta nilai={d.umkm.aktif_lalu ? d.umkm.aktif - d.umkm.aktif_lalu : null} satuan="n" label={`vs ${th - 1}`} />} />
+          <Kpi label={`Omzet ${periode}`} icon="tren" num={r.omzet} fmt={rupiahRingkas}
+            info={`Total omzet UMKM yang melapor, ${periode} ${th}`}
+            delta={<Delta nilai={selisihPersen(r.omzet, r.omzetLalu)} label={`vs ${th - 1}`} />} />
+          <Kpi label={`Laba ${periode}`} icon="koin" num={r.laba} fmt={rupiahRingkas}
             info="Estimasi laba memakai standar persentase laba per kluster"
             sub={r.omzet ? `Margin ${persen((r.laba / r.omzet) * 100, 0)}` : null} />
-          <Kpi label="Penjualan difasilitasi" value={r.pas.Pemasaran?.nilai ? rupiahRingkas(r.pas.Pemasaran.nilai) : `${angka(r.pas.Pemasaran?.umkm || 0)} UMKM`}
+          <Kpi label="Penjualan difasilitasi" icon="toko" value={r.pas.Pemasaran?.nilai ? rupiahRingkas(r.pas.Pemasaran.nilai) : `${angka(r.pas.Pemasaran?.umkm || 0)} UMKM`}
             info="Nilai transaksi lewat kanal pemasaran LPB (galeri, event, pembeli korporat)"
             sub={r.pas.Pemasaran?.nilai ? `${angka(r.pas.Pemasaran.umkm)} UMKM` : 'Nilai belum tercatat'} />
-          <Kpi label="Pembiayaan" value={r.pas.Pembiayaan?.nilai ? rupiahRingkas(r.pas.Pembiayaan.nilai) : `${angka(r.pas.Pembiayaan?.umkm || 0)} UMKM`}
+          <Kpi label="Pembiayaan" icon="dompet" value={r.pas.Pembiayaan?.nilai ? rupiahRingkas(r.pas.Pembiayaan.nilai) : `${angka(r.pas.Pembiayaan?.umkm || 0)} UMKM`}
             sub={r.pas.Pembiayaan?.nilai ? `${angka(r.pas.Pembiayaan.umkm)} UMKM` : 'Nilai belum tercatat'} />
         </div>
       )}
@@ -187,11 +200,11 @@ export default function DashboardCSR() {
           <section className="panel">
             <div className="panel-head">
               <h2>Omzet bulanan</h2>
-              <Legend items={[{ label: String(tahun), color: 'var(--chart-1)' }, { label: String(tahun - 1), color: 'var(--chart-muted)' }]} />
+              <Legend items={[{ label: String(th), color: 'var(--chart-1)' }, { label: String(th - 1), color: 'var(--chart-muted)' }]} />
             </div>
             <LineChart height={240} unitLabel="Rp (M = miliar)" series={[
-              { name: String(tahun - 1), color: 'var(--chart-muted)', values: d.bulan.map((b) => (b.omzet_lalu > 0 ? Number(b.omzet_lalu) : null)) },
-              { name: String(tahun), color: 'var(--chart-1)', values: d.bulan.map((b, i) => (r.sebanding.includes(i) ? Number(b.omzet) : null)) },
+              { name: String(th - 1), color: 'var(--chart-muted)', values: d.bulan.map((b) => (b.omzet_lalu > 0 ? Number(b.omzet_lalu) : null)) },
+              { name: String(th), color: 'var(--chart-1)', area: true, values: d.bulan.map((b, i) => (r.sebanding.includes(i) ? Number(b.omzet) : null)) },
             ]} />
             {r.belumLengkap.length > 0 && (
               <p className="footnote">{r.belumLengkap.map((i) => BULAN[i]).join(', ')} belum tampil: baru {r.belumLengkap.map((i) => d.bulan[i].umkm).join(', ')} UMKM melapor.</p>
@@ -201,11 +214,7 @@ export default function DashboardCSR() {
           <section className="panel">
             <div className="panel-head">
               <h2>Kelas kemandirian</h2>
-              <div className="segmented small no-print" role="tablist" aria-label="Penilai">
-                {['PAMA', 'YDBA'].map((p) => (
-                  <button key={p} role="tab" aria-selected={p === penilai} className={p === penilai ? 'on' : ''} onClick={() => setPenilai(p)}>{p}</button>
-                ))}
-              </div>
+              <div className="no-print"><Segmented small label="Penilai" value={penilai} onChange={setPenilai} options={[{ value: 'PAMA', label: 'PAMA' }, { value: 'YDBA', label: 'YDBA' }]} /></div>
             </div>
             <SegmentedBar parts={r.kelasKini} height={18} />
             <div className="kelas-grid">
@@ -223,14 +232,14 @@ export default function DashboardCSR() {
               <div><strong>{r.naik ? angka(r.naik.tetap) : '–'}</strong><span>Tetap</span></div>
               <div><strong className="txt-bad">{r.naik ? angka(r.naik.turun) : '–'}</strong><span>Turun</span></div>
             </div>
-            <p className="footnote">{angka(totalKelas)} UMKM dinilai {tahun}{r.naik ? ` · naik/turun dari ${angka(r.naik.naik + r.naik.tetap + r.naik.turun)} UMKM yang dinilai ${tahun - 1} & ${tahun}` : ''}</p>
+            <p className="footnote">{angka(totalKelas)} UMKM dinilai {th}{r.naik ? ` · naik/turun dari ${angka(r.naik.naik + r.naik.tetap + r.naik.turun)} UMKM yang dinilai ${th - 1} & ${th}` : ''}</p>
           </section>
         </div>
       )}
 
       {r.berjalan && r.kluster.length > 0 && (
         <section className="panel">
-          <div className="panel-head"><h2>Profil per kluster</h2><span className="muted small">Kelas = penilaian PAMA {tahun}</span></div>
+          <div className="panel-head"><h2>Profil per kluster</h2><span className="muted small">Kelas = penilaian PAMA {th}</span></div>
           <div className="tbl-wrap">
             <table className="tbl dense">
               <thead>
@@ -266,7 +275,7 @@ export default function DashboardCSR() {
               </tfoot>
             </table>
           </div>
-          <p className="footnote">Omzet dan laba = rata-rata per UMKM per bulan, {tahun}.</p>
+          <p className="footnote">Omzet dan laba = rata-rata per UMKM per bulan, {th}.</p>
         </section>
       )}
 
@@ -276,7 +285,7 @@ export default function DashboardCSR() {
             <section className="panel">
               <div className="panel-head"><h2>Penjualan per kanal LPB</h2><span className="muted small">{rupiahRingkas(r.kanal.reduce((s, k) => s + Number(k.nilai), 0))}</span></div>
               <BarList items={r.kanal.slice(0, 7).map((k) => ({ label: k.kanal.replace(/ - Bontang$/, ''), value: Number(k.nilai) }))} format={rupiahRingkas} />
-              <p className="footnote">Dari pencatatan transaksi program Pemasaran {tahun}.</p>
+              <p className="footnote">Dari pencatatan transaksi program Pemasaran {th}.</p>
             </section>
           )}
           {r.totalJual > 0 && (
@@ -297,7 +306,7 @@ export default function DashboardCSR() {
 
       <section className="panel">
         <div className="panel-head">
-          <h2>{!r.program.length ? `Keikutsertaan program ${tahun}` : r.berjalan ? `Program ${tahun} · ${r.selesai}/${r.program.length} selesai` : `Rencana program ${tahun}`}</h2>
+          <h2>{!r.program.length ? `Keikutsertaan program ${th}` : r.berjalan ? `Program ${th} · ${r.selesai}/${r.program.length} selesai` : `Rencana program ${th}`}</h2>
           {r.program.length > 0 && <button className="btn-ghost btn-sm no-print" onClick={unduhProgram}><Icon name="unduh" size={16} /> Unduh</button>}
         </div>
         {r.program.length === 0 ? (
@@ -310,7 +319,7 @@ export default function DashboardCSR() {
                 </div>
               ))}
             </div>
-          ) : <div className="empty-state">Daftar program {tahun} belum diinput.</div>
+          ) : <div className="empty-state">Daftar program {th} belum diinput.</div>
         ) : (
           <>
             <div className="prog-sum">
@@ -327,8 +336,13 @@ export default function DashboardCSR() {
                 );
               })}
             </div>
-            <details className="prog-detail" open={!r.berjalan}>
-              <summary>Rincian {r.program.length} program</summary>
+            <div className="prog-detail">
+              {r.berjalan && (
+                <button type="button" className={`prog-toggle no-print ${bukaProgram ? 'open' : ''}`} aria-expanded={bukaProgram} onClick={() => setBukaProgram((v) => !v)}>
+                  <Icon name="chevron" size={16} /> {bukaProgram ? 'Sembunyikan' : 'Lihat'} rincian {r.program.length} program
+                </button>
+              )}
+              <Collapse open={bukaProgram || !r.berjalan}>
               <div className="tbl-wrap">
                 <table className="tbl dense">
                   <thead>
@@ -350,16 +364,18 @@ export default function DashboardCSR() {
                   </tbody>
                 </table>
               </div>
-            </details>
+              </Collapse>
+            </div>
           </>
         )}
       </section>
 
       {r.berjalan && (
-        <p className="data-footer">
-          Kelengkapan data {tahun}: omzet {angka(L.omzet)} UMKM · kelas PAMA {angka(L.kelas_pama)} · kelas YDBA {angka(L.kelas_ydba)} · dari {angka(L.umkm)} UMKM terdaftar
+        <p className="data-footer reveal">
+          Kelengkapan data {th}: omzet {angka(L.omzet)} UMKM · kelas PAMA {angka(L.kelas_pama)} · kelas YDBA {angka(L.kelas_ydba)} · dari {angka(L.umkm)} UMKM terdaftar
         </p>
       )}
+      </div>
     </div>
   );
 }
