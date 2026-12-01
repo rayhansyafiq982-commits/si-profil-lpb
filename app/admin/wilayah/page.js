@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import { supabase } from '../../../lib/supabase';
+import { fetchAll } from '../../../lib/fetchAll';
 
 export default function RekapWilayah() {
   const [loading, setLoading] = useState(true);
@@ -17,7 +18,7 @@ export default function RekapWilayah() {
     const { data: umkm } = await supabase.from('master_umkm').select('id_umkm, wilayah').order('wilayah');
     setUmkmList(umkm || []);
 
-    const { data: status } = await supabase.from('status_tahunan').select('*').order('tahun');
+    const status = await fetchAll(() => supabase.from('status_tahunan').select('*').order('tahun').order('id'));
     const sMap = {};
     (status || []).forEach((s) => { sMap[s.id_umkm] = s.status; }); // tahun terbaru menimpa yang lebih lama
     setStatusMap(sMap);
@@ -27,7 +28,7 @@ export default function RekapWilayah() {
     (kelas || []).forEach((k) => { kMap[k.id_umkm] = k.kelas; });
     setKelasMap(kMap);
 
-    const { data: omzet } = await supabase.from('omzet_bulanan').select('id_umkm, tahun, bulan, omzet').not('omzet', 'is', null).order('tahun').order('bulan');
+    const omzet = await fetchAll(() => supabase.from('omzet_bulanan').select('id, id_umkm, tahun, bulan, omzet').gt('omzet', 0).order('tahun').order('bulan').order('id'));
     const oMap = {};
     (omzet || []).forEach((o) => { oMap[o.id_umkm] = o.omzet; }); // baris terakhir akan menimpa, jadi hasil akhirnya bulan terbaru
     setOmzetTerakhirMap(oMap);
@@ -56,11 +57,14 @@ export default function RekapWilayah() {
   if (loading) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--ink-soft)' }}>Memuat data...</div>;
 
   return (
-    <div style={{ maxWidth: 980, margin: '0 auto' }}>
-      <div style={{ marginBottom: 20 }}>
-        <h2 style={{ fontSize: 22 }}>Rekap per Wilayah</h2>
-        <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 3 }}>Agregat {umkmList.length} UMKM binaan, dikelompokkan berdasarkan wilayah</div>
-      </div>
+    <div className="page">
+      <header className="page-head">
+        <div>
+          <div className="eyebrow">Laporan</div>
+          <h1>Rekap per Wilayah</h1>
+          <p className="page-sub">{umkmList.length} UMKM binaan dikelompokkan per wilayah. Status dan kelas memakai penilaian terbaru; omzet adalah bulan terakhir yang dilaporkan.</p>
+        </div>
+      </header>
 
       <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
         <div style={{ minWidth: 700 }}>

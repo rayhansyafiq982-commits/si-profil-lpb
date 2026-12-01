@@ -3,8 +3,11 @@
 import { useEffect, useState, useMemo } from 'react';
 import { supabase, catatLog, KATEGORI_PROGRAM } from '../../../lib/supabase';
 import ScanKehadiran from '../../../components/ScanKehadiran';
+import { fetchAll } from '../../../lib/fetchAll';
+import { useRole } from '../../../lib/RoleContext';
 
 export default function ProgramManagement() {
+  const { isAdmin } = useRole();
   const [loading, setLoading] = useState(true);
   const [program, setProgram] = useState([]);
   const [programRencana, setProgramRencana] = useState([]);
@@ -28,12 +31,12 @@ export default function ProgramManagement() {
 
   async function loadAll() {
     setLoading(true);
-    const [p, u, r] = await Promise.all([
-      supabase.from('program_aktivitas').select('id_umkm, kategori, nama_program, tahun, tanggal, sumber').order('tanggal', { ascending: false }),
+    const [pRows, u, r] = await Promise.all([
+      fetchAll(() => supabase.from('program_aktivitas').select('id, id_umkm, kategori, nama_program, tahun, tanggal, sumber').order('tanggal', { ascending: false }).order('id')),
       supabase.from('master_umkm').select('id_umkm, nama_umkm, wilayah').order('nama_umkm'),
-      supabase.from('program_rencana').select('*').order('kategori').order('nama_program'),
+      supabase.from('program_rencana').select('*').order('tahun').order('kategori').order('nama_program'),
     ]);
-    setProgram(p.data || []);
+    setProgram(pRows || []);
     setUmkmList(u.data || []);
     setProgramRencana(r.data || []);
     setLoading(false);
@@ -41,10 +44,13 @@ export default function ProgramManagement() {
 
   const tahunTersedia = useMemo(() => {
     const set = new Set(program.map((p) => p.tahun));
+    programRencana.forEach((r) => set.add(r.tahun));
     set.add(2026);
     set.add(new Date().getFullYear());
     return Array.from(set).sort((a, b) => b - a);
-  }, [program]);
+  }, [program, programRencana]);
+
+  const rencanaTahunIni = useMemo(() => programRencana.filter((r) => r.tahun === tahunPilih), [programRencana, tahunPilih]);
 
   const namaMap = useMemo(() => {
     const m = {};
@@ -97,13 +103,14 @@ export default function ProgramManagement() {
     return result;
   }, [programTahunIni]);
 
-  // Program resmi 2026 = daftar program_rencana (sama dengan sheet "Program" LPB 2026); jumlah dihitung dari sini, bukan dari riwayat peserta.
-  const adaDaftarResmi = tahunPilih === 2026 && programRencana.length > 0;
+  // Program resmi per tahun = daftar program_rencana (dari AP & Budget LPB); jumlah dihitung dari sini, bukan dari riwayat peserta.
+  const adaDaftarResmi = rencanaTahunIni.length > 0;
   const totalProgramTahunIni = adaDaftarResmi
-    ? programRencana.length
+    ? rencanaTahunIni.length
     : Object.values(groupedByKategori).reduce((s, arr) => s + arr.length, 0);
-  const jumlahBerjalan = programRencana.filter((r) => r.status === 'Sedang Berjalan').length;
-  const jumlahSelesai = programRencana.filter((r) => r.status === 'Sudah Terlaksana').length;
+  const jumlahBerjalan = rencanaTahunIni.filter((r) => r.status === 'Sedang Berjalan').length;
+  const jumlahSelesai = rencanaTahunIni.filter((r) => r.status === 'Sudah Terlaksana').length;
+  const jumlahRencana = rencanaTahunIni.filter((r) => r.status === 'Belum Terlaksana').length;
   const jumlahPesertaProgram = (kategori, nama) => {
     const g = (groupedByKategori[kategori] || []).find((x) => x.nama === nama);
     return g ? g.count : 0;
@@ -126,7 +133,7 @@ export default function ProgramManagement() {
     setFormKategori(rencana ? rencana.kategori : 'Pelatihan');
     setFormNama(rencana ? rencana.nama_program : '');
     setFormTanggal('');
-    setFormTahun(tahunPilih);
+    setFormTahun(rencana ? rencana.tahun : tahunPilih);
     setCariUmkm('');
     setDipilih(new Set());
     setRencanaAktif(rencana || null);
@@ -157,6 +164,8 @@ export default function ProgramManagement() {
   }
 
   async function hapusRencana(id) {
+    const r = programRencana.find((x) => x.id === id);
+    if (!window.confirm(`Hapus program "${r?.nama_program || ''}" dari rencana ${r?.tahun || ''}? Tindakan ini tidak bisa dibatalkan.`)) return;
     setHapusRencanaId(id);
     await supabase.from('program_rencana').delete().eq('id', id);
     loadAll();
@@ -166,50 +175,48 @@ export default function ProgramManagement() {
   if (loading) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--ink-soft)' }}>Memuat data program...</div>;
 
   return (
-    <div style={{ maxWidth: 1000, margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
+    <div className="page">
+      <header className="page-head">
         <div>
-          <h2 style={{ fontSize: 22 }}>Program Pembinaan</h2>
-          <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 3 }}>Katalog program yang sudah dilaksanakan, per tahun</div>
+          <div className="eyebrow">Kelola</div>
+          <h1>Program Pembinaan {tahunPilih}</h1>
+          <p className="page-sub">Daftar program resmi per tahun beserta UMKM yang mengikutinya.</p>
         </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <select value={tahunPilih} onChange={(e) => setTahunPilih(parseInt(e.target.value))} style={{ padding: '10px 14px', border: '1.4px solid var(--line)', borderRadius: 8, fontSize: 14, fontWeight: 700, color: 'var(--teal-900)' }}>
-            {tahunTersedia.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-          <button className="btn-secondary" onClick={() => setShowScan(true)}>📷 Scan Kehadiran</button>
-          <button className="btn-primary" onClick={() => bukaForm(null)}>+ Tambah Program</button>
+        <div className="page-actions">
+          <div className="segmented" role="tablist" aria-label="Pilih tahun">
+            {[...tahunTersedia].sort((a, b) => a - b).map((t) => (
+              <button key={t} role="tab" aria-selected={t === tahunPilih} className={t === tahunPilih ? 'on' : ''} onClick={() => setTahunPilih(t)}>{t}</button>
+            ))}
+          </div>
+          {isAdmin && <button className="btn-secondary" onClick={() => setShowScan(true)}>Scan kehadiran</button>}
+          {isAdmin && <button className="btn-primary" onClick={() => bukaForm(null)}>+ Catat program</button>}
         </div>
-      </div>
+      </header>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginBottom: 20 }}>
-        <div className="card"><div style={{ fontFamily: 'Fraunces, serif', fontSize: 28, color: 'var(--teal-900)' }}>{totalProgramTahunIni}</div><div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>Total program {tahunPilih}</div></div>
-        <div className="card">
-          <div style={{ fontFamily: 'Fraunces, serif', fontSize: 28, color: 'var(--teal-500)' }}>{jumlahBerjalan}</div>
-          <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>🔄 Sedang berjalan</div>
-        </div>
-        <div className="card">
-          <div style={{ fontFamily: 'Fraunces, serif', fontSize: 28, color: 'var(--sage)' }}>{jumlahSelesai}</div>
-          <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>✅ Sudah terlaksana</div>
-        </div>
-        <div className="card"><div style={{ fontFamily: 'Fraunces, serif', fontSize: 28, color: 'var(--gold-500)' }}>{totalPesertaTahunIni}</div><div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>Total keikutsertaan UMKM di {tahunPilih}</div></div>
+      <div className="stat-grid five">
+        <div className="stat"><div className="stat-label">Program {tahunPilih}</div><div className="stat-value">{totalProgramTahunIni}</div></div>
+        <div className="stat"><div className="stat-label">Sudah terlaksana</div><div className="stat-value">{jumlahSelesai}</div></div>
+        <div className="stat"><div className="stat-label">Sedang berjalan</div><div className="stat-value">{jumlahBerjalan}</div></div>
+        <div className="stat"><div className="stat-label">Belum terlaksana</div><div className="stat-value">{jumlahRencana}</div></div>
+        <div className="stat"><div className="stat-label">Keikutsertaan UMKM</div><div className="stat-value">{totalPesertaTahunIni}</div></div>
       </div>
 
       {adaDaftarResmi && (
         <div className="card" style={{ marginBottom: 20 }}>
-          <h4 style={{ fontSize: 15, marginBottom: 4 }}>Daftar {programRencana.length} Program {tahunPilih}</h4>
-          <p style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 12 }}>Mengikuti sheet "Program" LPB 2026. Angka di kanan adalah jumlah UMKM peserta yang tercatat.</p>
+          <h4 style={{ fontSize: 15, marginBottom: 4 }}>Daftar {rencanaTahunIni.length} Program {tahunPilih}</h4>
+          <p style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 12 }}>Mengikuti AP &amp; Budget LPB {tahunPilih}. Angka di kanan: UMKM peserta tercatat / target.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 14 }}>
             {KATEGORI_PROGRAM.concat(['Lainnya']).map((kat) => {
-              const items = programRencana.filter((r) => r.kategori === kat);
+              const items = rencanaTahunIni.filter((r) => r.kategori === kat);
               if (items.length === 0) return null;
               return (
                 <div key={kat}>
                   <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--teal-900)', textTransform: 'uppercase', letterSpacing: '0.03em', marginBottom: 6 }}>{kat} ({items.length})</div>
                   {items.map((r) => (
                     <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '7px 0', borderTop: '1px solid var(--line)' }}>
-                      <span style={{ fontSize: 12.5 }}>{r.nama_program}</span>
+                      <span style={{ fontSize: 12.5 }}>{r.nama_program}{r.sektor && <span style={{ color: 'var(--ink-faint)', fontSize: 11.5 }}> · {r.sektor}</span>}</span>
                       <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
-                        <span style={{ fontSize: 11, color: 'var(--ink-soft)' }}>{jumlahPesertaProgram(r.kategori, r.nama_program)} UMKM</span>
+                        <span style={{ fontSize: 11, color: 'var(--ink-soft)' }}>{jumlahPesertaProgram(r.kategori, r.nama_program)}{r.target_umkm ? ` / ${r.target_umkm}` : ''} UMKM</span>
                         <span className={r.status === 'Sudah Terlaksana' ? 'badge ok' : 'badge'} style={{ fontSize: 10.5 }}>{r.status === 'Sudah Terlaksana' ? 'Sudah' : r.status === 'Sedang Berjalan' ? 'Berjalan' : 'Belum'}</span>
                       </span>
                     </div>
@@ -221,40 +228,40 @@ export default function ProgramManagement() {
         </div>
       )}
 
-      {programRencana.filter((r) => r.status === 'Sedang Berjalan').length > 0 && (
+      {isAdmin && rencanaTahunIni.filter((r) => r.status === 'Sedang Berjalan').length > 0 && (
         <div className="card" style={{ marginBottom: 20, borderColor: 'var(--teal-500)' }}>
-          <h4 style={{ fontSize: 15, marginBottom: 4 }}>🔄 Program Sedang Berjalan</h4>
-          <p style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 12 }}>Klik "📝 Catat Bulan Ini" tiap kali ada UMKM yang ikut — daftar ini tidak hilang setelah dicatat, karena program masih berlangsung.</p>
+          <h4 style={{ fontSize: 15, marginBottom: 4 }}>Program sedang berjalan</h4>
+          <p style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 12 }}>Klik "Catat peserta" tiap kali ada UMKM yang ikut — daftar ini tidak hilang setelah dicatat, karena program masih berlangsung.</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {programRencana.filter((r) => r.status === 'Sedang Berjalan').map((r, i) => (
+            {rencanaTahunIni.filter((r) => r.status === 'Sedang Berjalan').map((r, i) => (
               <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '8px 0', borderTop: i > 0 ? '1px solid var(--line)' : 'none' }}>
                 <div>
                   <span style={{ fontSize: 13 }}>{r.nama_program}</span>
                   {r.updated_at && <span style={{ fontSize: 10.5, color: 'var(--ink-soft)', marginLeft: 8 }}>terakhir dicatat {new Date(r.updated_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</span>}
                 </div>
-                <button className="btn-ghost" style={{ fontSize: 10.5, padding: '4px 8px', flexShrink: 0 }} onClick={() => bukaForm(r)}>📝 Catat Bulan Ini</button>
+                <button className="btn-ghost" style={{ fontSize: 10.5, padding: '4px 8px', flexShrink: 0 }} onClick={() => bukaForm(r)}>Catat peserta</button>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      {programRencana.filter((r) => r.status === 'Belum Terlaksana').length > 0 && (
+      {isAdmin && rencanaTahunIni.filter((r) => r.status === 'Belum Terlaksana').length > 0 && (
         <div className="card" style={{ marginBottom: 20 }}>
-          <h4 style={{ fontSize: 15, marginBottom: 4 }}>📋 Program Direncanakan — Belum Terlaksana</h4>
+          <h4 style={{ fontSize: 15, marginBottom: 4 }}>Program direncanakan — belum terlaksana</h4>
           <p style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 12 }}>Checklist program yang sudah direncanakan tapi belum ada pesertanya. Klik "Tandai Terlaksana" begitu program benar-benar berjalan, lalu pilih UMKM yang ikut.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
             {KATEGORI_PROGRAM.concat(['Lainnya']).map((kat) => {
-              const items = programRencana.filter((r) => r.kategori === kat && r.status === 'Belum Terlaksana');
+              const items = rencanaTahunIni.filter((r) => r.kategori === kat && r.status === 'Belum Terlaksana');
               if (items.length === 0) return null;
               return (
                 <div key={kat}>
-                  <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--teal-900)', textTransform: 'uppercase', letterSpacing: '0.03em', marginBottom: 6 }}>{kat}</div>
+                  <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-soft)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>{kat}</div>
                   {items.map((r) => (
                     <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '7px 0', borderTop: '1px solid var(--line)' }}>
                       <span style={{ fontSize: 12.5 }}>{r.nama_program}</span>
                       <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                        <button className="btn-ghost" style={{ fontSize: 10.5, padding: '4px 8px' }} onClick={() => bukaForm(r)}>✅ Tandai Terlaksana</button>
+                        <button className="btn-ghost" style={{ fontSize: 10.5, padding: '4px 8px' }} onClick={() => bukaForm(r)}>Tandai terlaksana</button>
                         <button onClick={() => hapusRencana(r.id)} disabled={hapusRencanaId === r.id} style={{ background: 'none', border: 'none', color: 'var(--clay)', fontSize: 10.5, cursor: 'pointer' }}>Hapus</button>
                       </div>
                     </div>
@@ -301,7 +308,7 @@ export default function ProgramManagement() {
       {showForm && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(11,59,60,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 20 }} onClick={() => { setShowForm(false); setRencanaAktif(null); }}>
           <div className="card" style={{ maxWidth: 560, width: '100%', maxHeight: '85vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontSize: 17, marginBottom: 16 }}>{rencanaAktif ? (rencanaAktif.status === 'Sedang Berjalan' ? '📝 Catat Pendampingan Bulan Ini' : '✅ Tandai Program Terlaksana') : '+ Tambah Program Baru'}</h3>
+            <h3 style={{ fontSize: 17, marginBottom: 16 }}>{rencanaAktif ? (rencanaAktif.status === 'Sedang Berjalan' ? 'Catat peserta program berjalan' : 'Tandai program terlaksana') : 'Catat program baru'}</h3>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
               <div className="field" style={{ margin: 0 }}>

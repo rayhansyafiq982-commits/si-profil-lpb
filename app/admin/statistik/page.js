@@ -3,8 +3,9 @@
 import { useEffect, useState, useMemo } from 'react';
 import { supabase } from '../../../lib/supabase';
 import PieChart, { PieLegend } from '../../../components/PieChart';
+import { fetchAll } from '../../../lib/fetchAll';
 
-const TAHUN_OPSI = [2023, 2024, 2025, 2026];
+const TAHUN_OPSI = [2024, 2025, 2026];
 
 const WARNA_KELAS = {
   Mandiri: '#0f5257',
@@ -88,9 +89,9 @@ export default function StatistikDashboard() {
     setLoading(true);
     const [{ data: umkm }, { data: status }, { data: kelas }, { data: program }] = await Promise.all([
       supabase.from('master_umkm').select('id_umkm, bidang_usaha, wilayah, tahun_masuk'),
-      supabase.from('status_tahunan').select('id_umkm, tahun, status'),
-      supabase.from('kelas_kemandirian').select('id_umkm, tahun, jenis_penilai, kelas'),
-      supabase.from('program_aktivitas').select('id_umkm, kategori, tahun'),
+      fetchAll(() => supabase.from('status_tahunan').select('id, id_umkm, tahun, status').order('id')).then((data) => ({ data })),
+      fetchAll(() => supabase.from('kelas_kemandirian').select('id, id_umkm, tahun, jenis_penilai, kelas').order('id')).then((data) => ({ data })),
+      fetchAll(() => supabase.from('program_aktivitas').select('id, id_umkm, kategori, tahun').order('id')).then((data) => ({ data })),
     ]);
     setUmkmList(umkm || []);
     setStatusRows(status || []);
@@ -175,23 +176,19 @@ export default function StatistikDashboard() {
   if (loading) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--ink-soft)' }}>Memuat data...</div>;
 
   return (
-    <div style={{ maxWidth: 1080, margin: '0 auto' }}>
-      <div style={{ marginBottom: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
+    <div className="page">
+      <header className="page-head">
         <div>
-          <h2 style={{ fontSize: 22 }}>Statistik Perkembangan UMKM</h2>
-          <div style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Sebaran data binaan LPB Pama Bessai Berinta per tahun</div>
+          <div className="eyebrow">Laporan</div>
+          <h1>Statistik Sebaran UMKM</h1>
+          <p className="page-sub">Komposisi UMKM binaan per tahun: kelas kemandirian, status, bidang usaha, wilayah, dan program.</p>
         </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <label style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>Tahun:</label>
-          <select
-            value={tahun}
-            onChange={(e) => setTahun(Number(e.target.value))}
-            style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid var(--line)', fontSize: 14, fontWeight: 600, color: 'var(--teal-900)' }}
-          >
-            {TAHUN_OPSI.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
+        <div className="page-actions">
+          <div className="segmented" role="tablist" aria-label="Pilih tahun">
+            {TAHUN_OPSI.map((t) => <button key={t} role="tab" aria-selected={t === tahun} className={t === tahun ? 'on' : ''} onClick={() => setTahun(t)}>{t}</button>)}
+          </div>
         </div>
-      </div>
+      </header>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14, marginBottom: 18 }}>
         <div className="kpi-card"><div className="kpi-val" style={{ color: 'var(--sage)' }}>{ringkasanStatus.aktif}</div><div className="kpi-lbl">UMKM Aktif ({tahun})</div></div>

@@ -3,8 +3,10 @@
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase, KELAS_OPSI, LEGALITAS_OPSI, KATEGORI_PROGRAM } from '../../lib/supabase';
+import { fetchAll } from '../../lib/fetchAll';
+import Icon from '../../components/Icon';
 
-const BIDANG_OPSI = ['Kuliner', 'Pertanian', 'Peternakan', 'Perikanan', 'Kerajinan', 'Jasa', 'Lainnya'];
+const BIDANG_OPSI = ['Kuliner', 'Pertanian', 'Peternakan', 'Perikanan', 'Perkebunan', 'Kerajinan', 'Jamur Tiram', 'Jasa', 'Lainnya'];
 const PAGE_SIZE = 30;
 
 export default function AdminDashboard() {
@@ -48,7 +50,7 @@ export default function AdminDashboard() {
     const { data: umkm } = await supabase.from('master_umkm').select('*').order('id_umkm');
     setUmkmList(umkm || []);
 
-    const { data: status } = await supabase.from('status_tahunan').select('*').order('tahun');
+    const status = await fetchAll(() => supabase.from('status_tahunan').select('*').order('tahun').order('id'));
     const sMap = {}, sTahunMap = {};
     (status || []).forEach((s) => { sMap[s.id_umkm] = s.status; sTahunMap[s.id_umkm] = s.tahun; });
     setStatusMap(sMap);
@@ -75,7 +77,7 @@ export default function AdminDashboard() {
     (produk || []).forEach((p) => { pMap[p.id_umkm] = (pMap[p.id_umkm] || 0) + 1; });
     setProdukCountMap(pMap);
 
-    const { data: program } = await supabase.from('program_aktivitas').select('id_umkm, kategori');
+    const program = await fetchAll(() => supabase.from('program_aktivitas').select('id, id_umkm, kategori').order('id'));
     const prMap = {}, prKatMap = {};
     (program || []).forEach((p) => {
       prMap[p.id_umkm] = (prMap[p.id_umkm] || 0) + 1;
@@ -85,7 +87,8 @@ export default function AdminDashboard() {
     setProgramCountMap(prMap);
     setProgramKategoriMap(prKatMap);
 
-    const { data: omzet } = await supabase.from('omzet_bulanan').select('id_umkm, tahun, bulan, omzet').not('omzet', 'is', null).order('tahun').order('bulan');
+    // Hanya bulan yang benar-benar ada omzetnya (>0); baris 0 adalah bulan yang belum dilaporkan.
+    const omzet = await fetchAll(() => supabase.from('omzet_bulanan').select('id, id_umkm, tahun, bulan, omzet').gt('omzet', 0).order('tahun').order('bulan').order('id'));
     const oMap = {};
     (omzet || []).forEach((o) => {
       if (!oMap[o.id_umkm]) oMap[o.id_umkm] = [];
@@ -214,32 +217,31 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="dash-wrap">
-      <div className="dash-header">
+    <div className="page">
+      <header className="page-head">
         <div>
-          <h2 style={{ fontSize: 23 }}>UMKM Binaan</h2>
-          <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 3 }}>LPB Pama Bessai Berinta · Data tahun {tahunAktif}</div>
+          <div className="eyebrow">Data</div>
+          <h1>UMKM Binaan</h1>
+          <p className="page-sub">LPB Pama Bessai Berinta · status dan kelas tahun {tahunAktif}. Klik baris untuk membuka profil lengkap.</p>
         </div>
-        <div className="no-print" style={{ display: 'flex', gap: 8 }}>
-          <button className="btn-secondary" onClick={() => window.print()}>🖨 Print</button>
-          <button className="btn-primary" onClick={exportCSV}>⬇ Export CSV</button>
+        <div className="page-actions no-print">
+          <button className="btn-secondary" onClick={() => window.print()}><Icon name="cetak" size={16} /> Cetak</button>
+          <button className="btn-primary" onClick={exportCSV}><Icon name="unduh" size={16} /> Unduh Excel</button>
         </div>
-      </div>
+      </header>
 
       <div className="kpi-row">
-        <div className="kpi-card"><div className="kpi-val" style={{ color: 'var(--teal-900)' }}>{kpi.total}</div><div className="kpi-lbl">Total UMKM</div></div>
-        <div className="kpi-card"><div className="kpi-val" style={{ color: 'var(--sage)' }}>{kpi.aktif}</div><div className="kpi-lbl">Status aktif</div></div>
-        <div className="kpi-card"><div className="kpi-val" style={{ color: 'var(--teal-900)' }}>{kpi.lengkap}</div><div className="kpi-lbl">Data lengkap</div></div>
-        <div className="kpi-card" style={{ borderColor: kpi.perhatian > 0 ? 'var(--clay)' : 'var(--line)' }}>
-          <div className="kpi-val" style={{ color: 'var(--clay)' }}>{kpi.perhatian}</div><div className="kpi-lbl">⚠ Perlu perhatian</div>
-        </div>
-        <div className="kpi-card"><div className="kpi-val" style={{ color: 'var(--gold-500)' }}>{kpi.linkBelum}</div><div className="kpi-lbl">🔗 Link belum dibagikan</div></div>
+        <div className="kpi-card"><div className="kpi-lbl">Total UMKM</div><div className="kpi-val">{kpi.total}</div></div>
+        <div className="kpi-card"><div className="kpi-lbl">Status aktif</div><div className="kpi-val">{kpi.aktif}</div></div>
+        <div className="kpi-card"><div className="kpi-lbl">Legalitas &amp; produk lengkap</div><div className="kpi-val">{kpi.lengkap}</div></div>
+        <div className="kpi-card"><div className="kpi-lbl">Perlu perhatian</div><div className="kpi-val" style={{ color: kpi.perhatian > 0 ? 'var(--bad)' : undefined }}>{kpi.perhatian}</div></div>
+        <div className="kpi-card"><div className="kpi-lbl">Link belum dibagikan</div><div className="kpi-val">{kpi.linkBelum}</div></div>
       </div>
 
       <div className="no-print toolbar">
-        <input className="search-input" placeholder="🔍 Cari nama / ID / wilayah..." value={search} onChange={(e) => setSearch(e.target.value)} />
-        <button className={`btn-filter-toggle ${showFilters ? 'active' : ''}`} onClick={() => setShowFilters(!showFilters)}>
-          ⚙️ Filter {activeFilterCount > 0 && <span className="filter-badge">{activeFilterCount}</span>}
+        <input className="search-input" aria-label="Cari UMKM" placeholder="Cari nama, ID, atau wilayah" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <button className={`btn-filter-toggle ${showFilters ? 'active' : ''}`} onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>
+          Filter {activeFilterCount > 0 && <span className="filter-badge">{activeFilterCount}</span>}
         </button>
         <div className="view-toggle">
           <button className={viewMode === 'table' ? 'active' : ''} onClick={() => setViewMode('table')} title="Tampilan Tabel">☰</button>

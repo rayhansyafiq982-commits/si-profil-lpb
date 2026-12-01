@@ -4,12 +4,24 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
 import { RoleProvider } from '../../lib/RoleContext';
+import Icon from '../../components/Icon';
 
 const MENU = [
-  { href: '/admin', label: 'Rekap UMKM', icon: '🏠', exact: true },
-  { href: '/admin/wilayah', label: 'Rekap Wilayah', icon: '🗺️' },
-  { href: '/admin/program', label: 'Program', icon: '📋' },
-  { href: '/admin/statistik', label: 'Statistik', icon: '📊' },
+  {
+    grup: 'Laporan',
+    items: [
+      { href: '/admin/ringkasan', label: 'Ringkasan Dampak', icon: 'ringkasan' },
+      { href: '/admin/statistik', label: 'Statistik', icon: 'statistik' },
+      { href: '/admin/wilayah', label: 'Rekap Wilayah', icon: 'wilayah' },
+    ],
+  },
+  {
+    grup: 'Data',
+    items: [
+      { href: '/admin', label: 'Data UMKM', icon: 'umkm', exact: true },
+      { href: '/admin/program', label: 'Program', icon: 'program' },
+    ],
+  },
 ];
 
 export default function AdminLayout({ children }) {
@@ -53,7 +65,7 @@ export default function AdminLayout({ children }) {
   }
 
   if (pathname === '/admin/login') return children;
-  if (checking) return <div style={{ padding: 60, textAlign: 'center', color: 'var(--ink-soft)' }}>Memeriksa sesi...</div>;
+  if (checking) return <div className="app-loading">Memeriksa sesi…</div>;
   if (!user) return null;
 
   const isAdmin = role === 'admin';
@@ -69,7 +81,7 @@ export default function AdminLayout({ children }) {
     <div className="app-shell">
       {/* Top bar khusus layar kecil */}
       <div className="no-print app-topbar">
-        <button className="app-burger" onClick={() => setMenuOpen(true)} aria-label="Buka menu">☰</button>
+        <button className="app-burger" onClick={() => setMenuOpen(true)} aria-label="Buka menu"><Icon name="menu" size={22} /></button>
         <span className="app-topbar-title">SI-PROFIL</span>
       </div>
       {menuOpen && <div className="no-print app-backdrop" onClick={() => setMenuOpen(false)} />}
@@ -79,23 +91,27 @@ export default function AdminLayout({ children }) {
           <img src="/logo-master.png" alt="Logo LPB" />
           <div>
             <div className="side-brand-name">SI-PROFIL</div>
-            <div className="side-brand-sub">Dashboard Fasilitator</div>
+            <div className="side-brand-sub">{isViewer ? 'Portal CSR PAMA' : 'Dashboard Fasilitator'}</div>
           </div>
         </div>
 
-        <div className="side-group">Umum</div>
-        <nav className="side-nav">
-          {MENU.map((item) => (
-            <Link key={item.href} href={item.href} className={`side-link ${aktif(item) ? 'active' : ''}`}>
-              <span className="side-ico">{item.icon}</span>
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+        {MENU.map((g) => (
+          <div key={g.grup}>
+            <div className="side-group">{g.grup}</div>
+            <nav className="side-nav">
+              {g.items.map((item) => (
+                <Link key={item.href} href={item.href} className={`side-link ${aktif(item) ? 'active' : ''}`} aria-current={aktif(item) ? 'page' : undefined}>
+                  <Icon name={item.icon} size={18} />
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+          </div>
+        ))}
 
         <div style={{ flex: 1 }} />
 
-        {isViewer && <div className="side-viewer">👁 Mode lihat saja</div>}
+        {isViewer && <div className="side-viewer"><Icon name="mata" size={15} /> Akses lihat saja</div>}
 
         <div className="side-user">
           <div className="side-avatar">{inisial}</div>
@@ -104,15 +120,10 @@ export default function AdminLayout({ children }) {
             <div className="side-user-mail">{user?.email}</div>
           </div>
         </div>
-        <button className="side-logout" onClick={logout}>↪ Keluar</button>
+        <button className="side-logout" onClick={logout}><Icon name="keluar" size={16} /> Keluar</button>
       </aside>
 
       <div className="app-main">
-        {isViewer && (
-          <div className="no-print viewer-banner">
-            Anda login sebagai Tim CSR PAMA INDO — akses lihat saja, tidak bisa menambah/mengubah/menghapus data.
-          </div>
-        )}
         <main className="app-content">
           <RoleProvider value={{ role, isAdmin, isViewer }}>
             {children}
