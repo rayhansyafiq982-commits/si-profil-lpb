@@ -21,7 +21,7 @@ function LoginForm() {
     if (authError) {
       setError('Email atau password salah.');
     } else {
-      router.push(params.get('redirect') || '/admin/ringkasan');
+      router.push(params.get('redirect') || '/admin/dashboard');
     }
   }
 
