@@ -79,6 +79,7 @@ export default function AdminLayout({ children }) {
 
   return (
     <div className="app-shell">
+      <a href="#isi" className="skip-link no-print">Lewati ke isi</a>
       {/* Top bar khusus layar kecil */}
       <div className="no-print app-topbar">
         <button className="app-burger" onClick={() => setMenuOpen(true)} aria-label="Buka menu"><Icon name="menu" size={22} /></button>
@@ -124,7 +125,7 @@ export default function AdminLayout({ children }) {
       </aside>
 
       <div className="app-main">
-        <main className="app-content">
+        <main className="app-content" id="isi" tabIndex={-1}>
           <RoleProvider value={{ role, isAdmin, isViewer }}>
             {children}
           </RoleProvider>

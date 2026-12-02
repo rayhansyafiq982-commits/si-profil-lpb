@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { supabase, catatLog, KATEGORI_PROGRAM } from '../../../lib/supabase';
 import ScanKehadiran from '../../../components/ScanKehadiran';
 import { fetchAll } from '../../../lib/fetchAll';
 import { useRole } from '../../../lib/RoleContext';
+import Icon from '../../../components/Icon';
+import { AField, FormAlert, pesanGagal, useEscape, fokusGalatPertama } from '../../../components/AdminForm';
 
 export default function ProgramManagement() {
   const { isAdmin } = useRole();
@@ -26,6 +28,16 @@ export default function ProgramManagement() {
   const [saving, setSaving] = useState(false);
   const [rencanaAktif, setRencanaAktif] = useState(null);
   const [hapusRencanaId, setHapusRencanaId] = useState(null);
+  const [formErr, setFormErr] = useState({});
+  const [saveErr, setSaveErr] = useState('');
+  const [aksiErr, setAksiErr] = useState('');
+  const pembukaRef = useRef(null);
+  const tutupForm = useCallback(() => {
+    setShowForm(false); setRencanaAktif(null);
+    // Kembalikan fokus ke tombol yang membuka dialog.
+    requestAnimationFrame(() => pembukaRef.current?.focus());
+  }, []);
+  useEscape(showForm, tutupForm);
 
   useEffect(() => { loadAll(); }, []);
 
@@ -137,17 +149,30 @@ export default function ProgramManagement() {
     setCariUmkm('');
     setDipilih(new Set());
     setRencanaAktif(rencana || null);
+    setFormErr({});
+    setSaveErr('');
+    pembukaRef.current = document.activeElement;
     setShowForm(true);
+    requestAnimationFrame(() => document.getElementById(rencana ? 'pf-cari' : 'pf-nama')?.focus());
   }
 
-  async function simpanProgram() {
-    if (!formNama.trim() || dipilih.size === 0) return;
+  async function simpanProgram(ev) {
+    ev?.preventDefault();
+    if (saving) return;
+    const e = {};
+    if (!formTahun || formTahun < 1990 || formTahun > new Date().getFullYear() + 2) e.tahun = 'Tulis tahun 4 angka, mis. 2026.';
+    if (!formNama.trim()) e.nama = 'Tulis nama program, mis. "Pelatihan Digital Marketing Dasar".';
+    if (dipilih.size === 0) e.peserta = 'Centang minimal satu UMKM yang ikut.';
+    setFormErr(e);
+    if (fokusGalatPertama(e, ['tahun', 'nama', 'peserta'], 'pf-')) return;
     setSaving(true);
+    setSaveErr('');
     const rows = Array.from(dipilih).map((id_umkm) => ({
       id_umkm, kategori: formKategori, nama_program: formNama.trim(),
       tahun: formTahun, tanggal: formTanggal || null, sumber: 'Fasilitator',
     }));
-    await supabase.from('program_aktivitas').insert(rows);
+    const { error } = await supabase.from('program_aktivitas').insert(rows);
+    if (error) { setSaveErr(pesanGagal(error)); setSaving(false); return; }
     await Promise.all(
       Array.from(dipilih).map((id_umkm) => catatLog(id_umkm, 'Tambah Program', `${formKategori}: ${formNama.trim()} (ditambahkan massal)`))
     );
@@ -158,8 +183,7 @@ export default function ProgramManagement() {
       await supabase.from('program_rencana').update({ updated_at: new Date().toISOString() }).eq('id', rencanaAktif.id);
     }
     setSaving(false);
-    setShowForm(false);
-    setRencanaAktif(null);
+    tutupForm();
     loadAll();
   }
 
@@ -167,8 +191,9 @@ export default function ProgramManagement() {
     const r = programRencana.find((x) => x.id === id);
     if (!window.confirm(`Hapus program "${r?.nama_program || ''}" dari rencana ${r?.tahun || ''}? Tindakan ini tidak bisa dibatalkan.`)) return;
     setHapusRencanaId(id);
-    await supabase.from('program_rencana').delete().eq('id', id);
-    loadAll();
+    const { error } = await supabase.from('program_rencana').delete().eq('id', id);
+    setAksiErr(error ? pesanGagal(error) : '');
+    if (!error) loadAll();
     setHapusRencanaId(null);
   }
 
@@ -189,9 +214,10 @@ export default function ProgramManagement() {
             ))}
           </div>
           {isAdmin && <button className="btn-secondary" onClick={() => setShowScan(true)}>Scan kehadiran</button>}
-          {isAdmin && <button className="btn-primary" onClick={() => bukaForm(null)}>+ Catat program</button>}
+          {isAdmin && <button className="btn-primary" onClick={() => bukaForm(null)}><Icon name="tambah" size={16} /> Catat program</button>}
         </div>
       </header>
+      <FormAlert pesan={aksiErr} />
 
       <div className="stat-grid five">
         <div className="stat"><div className="stat-label">Program {tahunPilih}</div><div className="stat-value">{totalProgramTahunIni}</div></div>
@@ -239,7 +265,7 @@ export default function ProgramManagement() {
                   <span style={{ fontSize: 13 }}>{r.nama_program}</span>
                   {r.updated_at && <span style={{ fontSize: 10.5, color: 'var(--ink-soft)', marginLeft: 8 }}>terakhir dicatat {new Date(r.updated_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</span>}
                 </div>
-                <button className="btn-ghost" style={{ fontSize: 10.5, padding: '4px 8px', flexShrink: 0 }} onClick={() => bukaForm(r)}>Catat peserta</button>
+                <button className="btn-ghost btn-sm" style={{ flexShrink: 0 }} onClick={() => bukaForm(r)}>Catat peserta</button>
               </div>
             ))}
           </div>
@@ -261,8 +287,8 @@ export default function ProgramManagement() {
                     <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '7px 0', borderTop: '1px solid var(--line)' }}>
                       <span style={{ fontSize: 12.5 }}>{r.nama_program}</span>
                       <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                        <button className="btn-ghost" style={{ fontSize: 10.5, padding: '4px 8px' }} onClick={() => bukaForm(r)}>Tandai terlaksana</button>
-                        <button onClick={() => hapusRencana(r.id)} disabled={hapusRencanaId === r.id} style={{ background: 'none', border: 'none', color: 'var(--clay)', fontSize: 10.5, cursor: 'pointer' }}>Hapus</button>
+                        <button className="btn-ghost btn-sm" onClick={() => bukaForm(r)}>Tandai terlaksana</button>
+                        <button type="button" className="btn-danger-link" onClick={() => hapusRencana(r.id)} disabled={hapusRencanaId === r.id} aria-label={`Hapus rencana ${r.nama_program}`}>Hapus</button>
                       </div>
                     </div>
                   ))}
@@ -284,13 +310,13 @@ export default function ProgramManagement() {
               const isOpen = expandedProgram[key];
               return (
                 <div key={key} style={{ padding: '8px 0', borderTop: i > 0 ? '1px solid var(--line)' : 'none' }}>
-                  <div onClick={() => setExpandedProgram({ ...expandedProgram, [key]: !isOpen })} style={{ display: 'flex', justifyContent: 'space-between', cursor: 'pointer' }}>
-                    <div>
-                      <div style={{ fontSize: 13, fontWeight: 600 }}>{g.nama}</div>
-                      <div style={{ fontSize: 11, color: 'var(--ink-soft)' }}>{g.count} UMKM {g.tanggalTerbaru && `· terakhir ${new Date(g.tanggalTerbaru).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}`}</div>
-                    </div>
-                    <span style={{ fontSize: 11, color: 'var(--ink-soft)' }}>{isOpen ? '▲' : '▼'}</span>
-                  </div>
+                  <button type="button" className="row-toggle" aria-expanded={Boolean(isOpen)} onClick={() => setExpandedProgram({ ...expandedProgram, [key]: !isOpen })}>
+                    <span>
+                      <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }}>{g.nama}</span>
+                      <span style={{ display: 'block', fontSize: 11.5, color: 'var(--ink-soft)' }}>{g.count} UMKM {g.tanggalTerbaru && `· terakhir ${new Date(g.tanggalTerbaru).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}`}</span>
+                    </span>
+                    <Icon name="bawah" size={15} />
+                  </button>
                   {isOpen && (
                     <div style={{ marginTop: 6, paddingLeft: 10, borderLeft: '2px solid var(--line)', display: 'flex', flexWrap: 'wrap', gap: 5 }}>
                       {g.rows.map((r) => (
@@ -306,52 +332,65 @@ export default function ProgramManagement() {
       </div>
 
       {showForm && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(11,59,60,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 20 }} onClick={() => { setShowForm(false); setRencanaAktif(null); }}>
-          <div className="card" style={{ maxWidth: 560, width: '100%', maxHeight: '85vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontSize: 17, marginBottom: 16 }}>{rencanaAktif ? (rencanaAktif.status === 'Sedang Berjalan' ? 'Catat peserta program berjalan' : 'Tandai program terlaksana') : 'Catat program baru'}</h3>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(11,59,60,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 16 }} onClick={tutupForm}>
+          <form className="card" role="dialog" aria-modal="true" aria-labelledby="pf-judul" onSubmit={simpanProgram} noValidate
+            style={{ maxWidth: 560, width: '100%', maxHeight: '88vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 16 }}>
+              <h3 id="pf-judul" style={{ fontSize: 17 }}>{rencanaAktif ? (rencanaAktif.status === 'Sedang Berjalan' ? 'Catat peserta program berjalan' : 'Tandai program terlaksana') : 'Catat program baru'}</h3>
+              <button type="button" className="btn-ghost btn-sm" onClick={tutupForm} aria-label="Tutup"><Icon name="silang" size={17} /></button>
+            </div>
+            <FormAlert pesan={saveErr} onCobaLagi={simpanProgram} />
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10, marginBottom: 12 }}>
-              <div className="field" style={{ margin: 0 }}>
-                <label>Kategori</label>
-                <select value={formKategori} onChange={(e) => setFormKategori(e.target.value)}>
-                  {KATEGORI_PROGRAM.map((k) => <option key={k} value={k}>{k}</option>)}
-                </select>
-              </div>
-              <div className="field" style={{ margin: 0 }}>
-                <label>Tahun</label>
-                <input type="number" value={formTahun} onChange={(e) => setFormTahun(parseInt(e.target.value) || tahunPilih)} />
-              </div>
+              <AField id="pf-kategori" label="Kategori" style={{ margin: 0 }}>
+                {(a) => (
+                  <select {...a} value={formKategori} onChange={(e) => setFormKategori(e.target.value)}>
+                    {KATEGORI_PROGRAM.map((k) => <option key={k} value={k}>{k}</option>)}
+                  </select>
+                )}
+              </AField>
+              <AField id="pf-tahun" label="Tahun" error={formErr.tahun} style={{ margin: 0 }}>
+                {(a) => <input {...a} inputMode="numeric" maxLength={4} value={formTahun || ''} onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); setFormTahun(v ? parseInt(v, 10) : ''); if (formErr.tahun) setFormErr({ ...formErr, tahun: undefined }); }} />}
+              </AField>
             </div>
-            <div className="field"><label>Nama Program</label><input value={formNama} onChange={(e) => setFormNama(e.target.value)} placeholder="mis. Pelatihan Digital Marketing Dasar" /></div>
-            <div className="field"><label>Tanggal (opsional)</label><input type="date" value={formTanggal} onChange={(e) => {
-              const tgl = e.target.value;
-              setFormTanggal(tgl);
-              if (tgl) setFormTahun(parseInt(tgl.slice(0, 4), 10));
-            }} /></div>
+            <AField id="pf-nama" label="Nama program" error={formErr.nama}>
+              {(a) => <input {...a} value={formNama} onChange={(e) => { setFormNama(e.target.value); if (formErr.nama && e.target.value.trim()) setFormErr({ ...formErr, nama: undefined }); }} placeholder="mis. Pelatihan Digital Marketing Dasar" />}
+            </AField>
+            <AField id="pf-tanggal" label="Tanggal" optional>
+              {(a) => (
+                <input {...a} type="date" value={formTanggal} onChange={(e) => {
+                  const tgl = e.target.value;
+                  setFormTanggal(tgl);
+                  if (tgl) setFormTahun(parseInt(tgl.slice(0, 4), 10));
+                }} />
+              )}
+            </AField>
 
-            <div className="field">
-              <label>Pilih UMKM yang ikut ({dipilih.size} dipilih)</label>
-              <input value={cariUmkm} onChange={(e) => setCariUmkm(e.target.value)} placeholder="Cari nama, ID atau wilayah" aria-label="Cari UMKM peserta" style={{ marginBottom: 8 }} />
-              <div style={{ maxHeight: 220, overflowY: 'auto', border: '1.4px solid var(--line)', borderRadius: 8, padding: 8 }}>
+            <fieldset className="field" style={{ border: 0, padding: 0, margin: '0 0 16px' }} aria-describedby={formErr.peserta ? 'pf-peserta-err' : undefined}>
+              <legend style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--teal-900)', marginBottom: 6, padding: 0 }}>UMKM yang ikut ({dipilih.size} dipilih)</legend>
+              <label htmlFor="pf-cari" className="sr-only">Cari UMKM peserta</label>
+              <input id="pf-cari" value={cariUmkm} onChange={(e) => setCariUmkm(e.target.value)} placeholder="Cari nama, ID atau wilayah" style={{ marginBottom: 8 }} />
+              <div id="pf-peserta" tabIndex={-1} style={{ maxHeight: 220, overflowY: 'auto', border: `1.4px solid ${formErr.peserta ? '#b2452b' : 'var(--line)'}`, borderRadius: 8, padding: 8 }}>
                 {umkmTersaring.length === 0 ? (
-                  <div style={{ fontSize: 12, color: 'var(--ink-soft)', padding: 8 }}>Tidak ada UMKM cocok.</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', padding: 8 }}>Tidak ada UMKM yang cocok dengan "{cariUmkm}". Coba nama lain atau ID seperti UMKM-012.</div>
                 ) : umkmTersaring.map((u) => (
-                  <label key={u.id_umkm} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 4px', fontSize: 12.5, cursor: 'pointer' }}>
-                    <input type="checkbox" checked={dipilih.has(u.id_umkm)} onChange={() => toggleUmkm(u.id_umkm)} />
+                  <label key={u.id_umkm} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 4px', minHeight: 40, fontSize: 13, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={dipilih.has(u.id_umkm)} onChange={() => { toggleUmkm(u.id_umkm); if (formErr.peserta) setFormErr({ ...formErr, peserta: undefined }); }} style={{ width: 18, height: 18 }} />
                     <span>{u.nama_umkm} <span style={{ color: 'var(--ink-soft)' }}>({u.wilayah || '-'})</span></span>
                   </label>
                 ))}
               </div>
-              {cariUmkm.trim() === '' && <div style={{ fontSize: 10.5, color: 'var(--ink-soft)', marginTop: 4 }}>Menampilkan 50 UMKM pertama — ketik untuk mencari yang lain.</div>}
-            </div>
+              {formErr.peserta && <div className="field-error" id="pf-peserta-err"><Icon name="peringatan" size={14} /> {formErr.peserta}</div>}
+              {!formErr.peserta && cariUmkm.trim() === '' && <div className="hint">Menampilkan 50 UMKM pertama. Ketik untuk mencari yang lain.</div>}
+            </fieldset>
 
             <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-              <button className="btn-secondary" onClick={() => { setShowForm(false); setRencanaAktif(null); }}>Batal</button>
-              <button className="btn-primary" style={{ flex: 1 }} onClick={simpanProgram} disabled={saving || !formNama.trim() || dipilih.size === 0}>
-                {saving ? 'Menyimpan...' : `Simpan untuk ${dipilih.size} UMKM`}
+              <button type="button" className="btn-secondary" onClick={tutupForm}>Batal</button>
+              <button type="submit" className="btn-primary" style={{ flex: 1, justifyContent: 'center' }} disabled={saving} aria-busy={saving}>
+                {saving ? 'Menyimpan…' : dipilih.size ? `Simpan untuk ${dipilih.size} UMKM` : 'Simpan'}
               </button>
             </div>
-          </div>
+          </form>
         </div>
       )}
 

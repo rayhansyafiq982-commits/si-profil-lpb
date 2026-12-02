@@ -207,6 +207,20 @@ export default function AdminDashboard() {
     else { setSortBy(field); setSortDir('asc'); }
   }
 
+  // Judul kolom yang bisa diurutkan: tombol sungguhan (bisa Tab + Enter/Spasi),
+  // nama yang menyebut arah urutan, dan pengumuman lewat live region.
+  const LABEL_URUT = { id_umkm: 'ID', nama_umkm: 'Nama UMKM', wilayah: 'Wilayah', kelas_pama: 'Kelas PAMA', program: 'Program', status: 'Status' };
+  function kolomUrut(field) {
+    const aktif = sortBy === field;
+    const arah = aktif ? (sortDir === 'asc' ? 'naik' : 'turun') : null;
+    return (
+      <button type="button" className="sort-btn" data-aktif={aktif ? '1' : '0'} onClick={() => toggleSort(field)}
+        aria-label={`${LABEL_URUT[field]}${aktif ? `, diurutkan ${arah}` : ''}. Tekan untuk mengurutkan${aktif ? (sortDir === 'asc' ? ' turun' : ' naik') : ''}.`}>
+        {LABEL_URUT[field]} <span className="sort-ind" aria-hidden="true">{aktif ? (sortDir === 'asc' ? '▲' : '▼') : '▲▼'}</span>
+      </button>
+    );
+  }
+
   if (loading) {
     return (
       <div style={{ padding: 60, textAlign: 'center' }}>
@@ -243,6 +257,14 @@ export default function AdminDashboard() {
         <button className={`btn-filter-toggle ${showFilters ? 'active' : ''}`} onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>
           Filter {activeFilterCount > 0 && <span className="filter-badge">{activeFilterCount}</span>}
         </button>
+        {viewMode === 'card' && (
+          <select className="sort-select" aria-label="Urutkan kartu" value={`${sortBy}:${sortDir}`} onChange={(e) => { const [f, d] = e.target.value.split(':'); setSortBy(f); setSortDir(d); }}>
+            {Object.entries(LABEL_URUT).flatMap(([f, l]) => [
+              <option key={f + 'a'} value={`${f}:asc`}>Urutkan: {l} (naik)</option>,
+              <option key={f + 'd'} value={`${f}:desc`}>Urutkan: {l} (turun)</option>,
+            ])}
+          </select>
+        )}
         <div className="view-toggle">
           <button className={viewMode === 'table' ? 'active' : ''} onClick={() => setViewMode('table')} title="Tampilan tabel" aria-label="Tampilan tabel" aria-pressed={viewMode === 'table'}><Icon name="daftar" size={17} /></button>
           <button className={viewMode === 'card' ? 'active' : ''} onClick={() => setViewMode('card')} title="Tampilan kartu" aria-label="Tampilan kartu" aria-pressed={viewMode === 'card'}><Icon name="kotak" size={17} /></button>
@@ -326,15 +348,16 @@ export default function AdminDashboard() {
         <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
           <div style={{ minWidth: 900 }}>
             <div className="grid-row grid-head">
-              <div onClick={() => toggleSort('id_umkm')} className="sortable">ID {sortBy === 'id_umkm' && (sortDir === 'asc' ? '▲' : '▼')}</div>
-              <div onClick={() => toggleSort('nama_umkm')} className="sortable">Nama UMKM {sortBy === 'nama_umkm' && (sortDir === 'asc' ? '▲' : '▼')}</div>
-              <div onClick={() => toggleSort('wilayah')} className="sortable">Wilayah {sortBy === 'wilayah' && (sortDir === 'asc' ? '▲' : '▼')}</div>
-              <div onClick={() => toggleSort('kelas_pama')} className="sortable">Kelas PAMA {sortBy === 'kelas_pama' && (sortDir === 'asc' ? '▲' : '▼')}</div>
+              <div>{kolomUrut('id_umkm')}</div>
+              <div>{kolomUrut('nama_umkm')}</div>
+              <div>{kolomUrut('wilayah')}</div>
+              <div>{kolomUrut('kelas_pama')}</div>
               <div>Kelas YDBA</div>
               <div>Legalitas</div>
-              <div onClick={() => toggleSort('program')} className="sortable">Program {sortBy === 'program' && (sortDir === 'asc' ? '▲' : '▼')}</div>
-              <div onClick={() => toggleSort('status')} className="sortable">Status {sortBy === 'status' && (sortDir === 'asc' ? '▲' : '▼')}</div>
+              <div>{kolomUrut('program')}</div>
+              <div>{kolomUrut('status')}</div>
             </div>
+            <div className="sr-only" aria-live="polite">Diurutkan menurut {LABEL_URUT[sortBy] || sortBy}, {sortDir === 'asc' ? 'naik' : 'turun'}. {filtered.length} UMKM.</div>
             {visible.map((u) => {
               const status = statusMap[u.id_umkm] || '-';
               const kelas = kelasMap[u.id_umkm] || {};

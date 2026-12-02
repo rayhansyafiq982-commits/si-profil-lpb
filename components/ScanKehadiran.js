@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase, catatLog, KATEGORI_PROGRAM } from '../lib/supabase';
 import Icon from './Icon';
+import { AField, useEscape } from './AdminForm';
 
 export default function ScanKehadiran({ umkmList, daftarProgram, onSelesai }) {
   const [mode, setMode] = useState('setup'); // 'setup' | 'scanning'
@@ -14,6 +15,9 @@ export default function ScanKehadiran({ umkmList, daftarProgram, onSelesai }) {
   const [tercatat, setTercatat] = useState([]); // {id_umkm, nama_umkm, waktu}
   const [pesan, setPesan] = useState(null); // {tipe: 'ok'|'warn'|'error', teks}
   const [cariManual, setCariManual] = useState('');
+  const [errNama, setErrNama] = useState('');
+  useEscape(mode === 'setup', onSelesai);
+  useEffect(() => { document.getElementById('sk-nama')?.focus(); }, []);
   const scannerRef = useRef(null);
   const sudahDicatatRef = useRef(new Set());
 
@@ -79,10 +83,15 @@ export default function ScanKehadiran({ umkmList, daftarProgram, onSelesai }) {
 
   async function simpanKehadiran(idUmkm, nama) {
     sudahDicatatRef.current.add(idUmkm);
-    await supabase.from('program_aktivitas').insert({
+    const { error } = await supabase.from('program_aktivitas').insert({
       id_umkm: idUmkm, kategori, nama_program: namaProgram.trim(),
       tahun: parseInt(tanggal.slice(0, 4), 10), tanggal, sumber: 'Fasilitator',
     });
+    if (error) {
+      sudahDicatatRef.current.delete(idUmkm);
+      setPesan({ tipe: 'error', teks: `${nama} belum tercatat: ${error.code ? error.message : 'koneksi terputus'}. Scan ulang atau cari manual.` });
+      return;
+    }
     catatLog(idUmkm, 'Catat Kehadiran (Scan)', `${kategori}: ${namaProgram.trim()}`);
     setTercatat((prev) => [{ id_umkm: idUmkm, nama_umkm: nama, waktu: new Date() }, ...prev]);
     setPesan({ tipe: 'ok', teks: `${nama} berhasil dicatat` });
@@ -96,8 +105,14 @@ export default function ScanKehadiran({ umkmList, daftarProgram, onSelesai }) {
       ).slice(0, 8)
     : [];
 
-  function mulaiScan() {
-    if (!namaProgram.trim()) return;
+  function mulaiScan(ev) {
+    ev?.preventDefault();
+    if (!namaProgram.trim()) {
+      setErrNama(namaProgramPilihan === '__lainnya__' ? 'Ketik nama program dulu.' : 'Pilih program dulu, atau pilih "Lainnya" untuk mengetik nama baru.');
+      document.getElementById(namaProgramPilihan === '__lainnya__' ? 'sk-nama-manual' : 'sk-nama')?.focus();
+      return;
+    }
+    setErrNama('');
     sudahDicatatRef.current = new Set();
     setTercatat([]);
     setPesan(null);
@@ -111,47 +126,52 @@ export default function ScanKehadiran({ umkmList, daftarProgram, onSelesai }) {
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(11,59,60,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60, padding: 16 }}>
-      <div className="card" style={{ maxWidth: 480, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
+      <div className="card" role="dialog" aria-modal="true" aria-labelledby="sk-judul" style={{ maxWidth: 480, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
         {mode === 'setup' ? (
-          <>
-            <h3 style={{ fontSize: 17, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="kamera" size={18} /> Scan kehadiran program</h3>
-            <p style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 16 }}>Isi info sesi dulu, lalu scan QR/link pribadi tiap UMKM yang hadir — otomatis tercatat tanpa perlu cari nama satu-satu.</p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
-              <div className="field" style={{ margin: 0 }}>
-                <label>Kategori</label>
-                <select value={kategori} onChange={(e) => { setKategori(e.target.value); setNamaProgramPilihan(''); setNamaProgram(''); }}>
-                  {KATEGORI_PROGRAM.map((k) => <option key={k} value={k}>{k}</option>)}
+          <form onSubmit={mulaiScan} noValidate>
+            <h3 id="sk-judul" style={{ fontSize: 17, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="kamera" size={18} /> Scan kehadiran program</h3>
+            <p style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginBottom: 16 }}>Isi info sesi dulu, lalu scan QR atau link pribadi tiap UMKM yang hadir. Kehadiran langsung tercatat tanpa perlu mencari nama satu per satu.</p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10, marginBottom: 10 }}>
+              <AField id="sk-kategori" label="Kategori" style={{ margin: 0 }}>
+                {(a) => (
+                  <select {...a} value={kategori} onChange={(e) => { setKategori(e.target.value); setNamaProgramPilihan(''); setNamaProgram(''); }}>
+                    {KATEGORI_PROGRAM.map((k) => <option key={k} value={k}>{k}</option>)}
+                  </select>
+                )}
+              </AField>
+              <AField id="sk-tanggal" label="Tanggal" style={{ margin: 0 }}>
+                {(a) => <input {...a} type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />}
+              </AField>
+            </div>
+            <AField id="sk-nama" label="Nama program" error={namaProgramPilihan === '__lainnya__' ? '' : errNama}>
+              {(a) => (
+                <select
+                  {...a}
+                  value={namaProgramPilihan}
+                  onChange={(e) => {
+                    setNamaProgramPilihan(e.target.value);
+                    setNamaProgram(e.target.value === '__lainnya__' ? '' : e.target.value);
+                    if (e.target.value && e.target.value !== '__lainnya__') setErrNama('');
+                  }}
+                >
+                  <option value="">Pilih program</option>
+                  {(daftarProgram || []).filter((p) => p.kategori === kategori).map((p) => (
+                    <option key={p.nama} value={p.nama}>{p.nama}{p.status ? ` (${p.status})` : ''}</option>
+                  ))}
+                  <option value="__lainnya__">Lainnya, ketik manual</option>
                 </select>
-              </div>
-              <div className="field" style={{ margin: 0 }}>
-                <label>Tanggal</label>
-                <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
-              </div>
-            </div>
-            <div className="field">
-              <label>Nama Program</label>
-              <select
-                value={namaProgramPilihan}
-                onChange={(e) => {
-                  setNamaProgramPilihan(e.target.value);
-                  setNamaProgram(e.target.value === '__lainnya__' ? '' : e.target.value);
-                }}
-              >
-                <option value="">Pilih program...</option>
-                {(daftarProgram || []).filter((p) => p.kategori === kategori).map((p) => (
-                  <option key={p.nama} value={p.nama}>{p.nama}{p.status ? ` (${p.status})` : ''}</option>
-                ))}
-                <option value="__lainnya__">Lainnya, ketik manual</option>
-              </select>
-              {namaProgramPilihan === '__lainnya__' && (
-                <input value={namaProgram} onChange={(e) => setNamaProgram(e.target.value)} placeholder="Ketik nama program baru" style={{ marginTop: 8 }} />
               )}
-            </div>
+            </AField>
+            {namaProgramPilihan === '__lainnya__' && (
+              <AField id="sk-nama-manual" label="Nama program baru" error={errNama}>
+                {(a) => <input {...a} value={namaProgram} onChange={(e) => { setNamaProgram(e.target.value); if (e.target.value.trim()) setErrNama(''); }} placeholder="mis. Pelatihan Pengemasan Produk" />}
+              </AField>
+            )}
             <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-              <button className="btn-secondary" onClick={onSelesai}>Batal</button>
-              <button className="btn-primary" style={{ flex: 1 }} onClick={mulaiScan} disabled={!namaProgram.trim()}><Icon name="kamera" size={16} /> Mulai scan</button>
+              <button type="button" className="btn-secondary" onClick={onSelesai}>Batal</button>
+              <button type="submit" className="btn-primary" style={{ flex: 1, justifyContent: 'center' }}><Icon name="kamera" size={16} /> Mulai scan</button>
             </div>
-          </>
+          </form>
         ) : (
           <>
             <div style={{ marginBottom: 10 }}>
@@ -162,7 +182,7 @@ export default function ScanKehadiran({ umkmList, daftarProgram, onSelesai }) {
             <div id="qr-reader-area" style={{ width: '100%', borderRadius: 12, overflow: 'hidden', background: '#000', minHeight: 240 }} />
 
             {pesan && (
-              <div style={{
+              <div role={pesan.tipe === 'error' ? 'alert' : 'status'} style={{
                 marginTop: 10, padding: '10px 14px', borderRadius: 8, fontSize: 13, fontWeight: 600,
                 background: pesan.tipe === 'ok' ? '#e4eee3' : pesan.tipe === 'warn' ? 'var(--gold-100)' : '#f6deda',
                 color: pesan.tipe === 'ok' ? '#3f5c3b' : pesan.tipe === 'warn' ? '#6b4e10' : '#9c3b26',
@@ -172,15 +192,15 @@ export default function ScanKehadiran({ umkmList, daftarProgram, onSelesai }) {
             )}
 
             <div style={{ marginTop: 14 }}>
-              <label style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--teal-900)', display: 'block', marginBottom: 5 }}>UMKM belum punya QR? Cari manual:</label>
-              <input value={cariManual} onChange={(e) => setCariManual(e.target.value)} placeholder="Cari nama UMKM" aria-label="Cari nama UMKM" style={{ width: '100%', padding: '9px 10px', border: '1.4px solid var(--line)', borderRadius: 8, fontSize: 13 }} />
+              <label htmlFor="sk-cari" style={{ fontSize: 12, fontWeight: 700, color: 'var(--teal-900)', display: 'block', marginBottom: 5 }}>UMKM belum punya QR? Cari manual</label>
+              <input id="sk-cari" value={cariManual} onChange={(e) => setCariManual(e.target.value)} placeholder="Nama atau ID UMKM" style={{ width: '100%', padding: '10px 12px', border: '1.4px solid var(--line)', borderRadius: 8, fontSize: 14 }} />
               {cariHasil.length > 0 && (
                 <div style={{ marginTop: 6, border: '1.4px solid var(--line)', borderRadius: 8, overflow: 'hidden' }}>
                   {cariHasil.map((u) => (
-                    <div key={u.id_umkm} onClick={() => { simpanKehadiran(u.id_umkm, u.nama_umkm); setCariManual(''); }}
-                      style={{ padding: '8px 10px', fontSize: 12.5, cursor: 'pointer', borderTop: '1px solid var(--line)' }}>
+                    <button type="button" key={u.id_umkm} className="pick-row" onClick={() => { simpanKehadiran(u.id_umkm, u.nama_umkm); setCariManual(''); }}
+                      aria-label={`Catat kehadiran ${u.nama_umkm}`}>
                       {u.nama_umkm} <span style={{ color: 'var(--ink-soft)' }}>({u.wilayah || '-'})</span>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
