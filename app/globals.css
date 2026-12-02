@@ -778,3 +778,73 @@ tbody tr:hover { background: var(--cream); cursor: pointer; }
 
 /* Pita mitra di landing page, tepat di bawah hero */
 .lp-mitra { padding: 32px 0 40px; margin-bottom: 72px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--white); }
+
+/* =====================================================================
+   Aksesibilitas & sentuh admin (aturan UI/UX Pro Max)
+   ===================================================================== */
+/* Lewati ke isi: tersembunyi sampai difokuskan dengan Tab */
+.skip-link {
+  position: fixed; left: 12px; top: -80px; z-index: 200; background: #0b3b3c; color: #fff;
+  padding: 12px 16px; border-radius: 10px; font-weight: 600; font-size: 14px; text-decoration: none;
+  transition: top 0.15s ease;
+}
+.skip-link:focus { top: 12px; outline: 3px solid #d9a441; outline-offset: 2px; }
+main:focus { outline: none; }
+
+/* Galat dan label opsional di form admin */
+.field-opt { font-weight: 400; color: var(--ink-soft); }
+.field-error { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; font-weight: 600; color: #b2452b; margin-top: 6px; }
+.field-error svg { flex-shrink: 0; margin-top: 1px; }
+.field input[aria-invalid="true"], .field select[aria-invalid="true"], .field textarea[aria-invalid="true"] { border-color: #b2452b; }
+.form-alert {
+  display: flex; gap: 10px; align-items: flex-start; background: #f8e6e1; color: #8a3420;
+  border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px;
+}
+.form-alert svg { flex-shrink: 0; margin-top: 1px; }
+.form-alert-btn { background: none; border: none; color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0 2px; font-size: 13px; }
+
+/* Tombol teks kecil: hapus, buka/tutup */
+.btn-danger-link {
+  background: none; border: none; color: #b2452b; font-size: 12px; font-weight: 600; padding: 6px 8px;
+  border-radius: 6px; cursor: pointer; flex-shrink: 0; font-family: inherit;
+}
+.btn-danger-link:hover { background: #f8e6e1; }
+.btn-danger-link:disabled { opacity: 0.5; cursor: progress; }
+.row-toggle {
+  all: unset; box-sizing: border-box; display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;
+  width: 100%; cursor: pointer; border-radius: 6px;
+}
+.row-toggle:focus-visible, .sort-btn:focus-visible, .btn-danger-link:focus-visible, .pick-row:focus-visible { outline: 2px solid #177a7e; outline-offset: 2px; }
+.row-toggle svg { transition: transform 0.2s ease; flex-shrink: 0; }
+.row-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+/* Judul kolom yang bisa diurutkan */
+.sort-btn {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; border-radius: 4px;
+}
+.sort-btn:hover { color: var(--teal-700); }
+.sort-ind { font-size: 9px; opacity: 0.4; }
+.sort-btn[data-aktif="1"] .sort-ind { opacity: 1; }
+
+/* Pilihan dari daftar (cari manual di scan) */
+.pick-row { display: block; width: 100%; text-align: left; background: #fff; border: none; border-top: 1px solid var(--line); padding: 10px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.pick-row:first-child { border-top: none; }
+.pick-row:hover { background: #f6f8f5; }
+
+/* Layar sentuh & HP: teks kolom 16px (iPhone tidak memperbesar), target sentuh 44px */
+@media (max-width: 900px), (pointer: coarse) {
+  .app-shell input:not([type="checkbox"]):not([type="radio"]),
+  .app-shell select, .app-shell textarea, .app-shell .search-input,
+  .app-shell .filter-item select, .app-shell .field input, .app-shell .field select { font-size: 16px; }
+  .app-shell .btn-primary, .app-shell .btn-secondary, .app-shell .btn-ghost, .app-shell .btn-sm,
+  .app-shell .btn-filter-toggle, .app-shell .view-toggle button, .app-shell .segmented button, .app-shell .seg button,
+  .app-shell .side-link, .app-shell .side-logout, .app-shell .prog-toggle, .app-shell .btn-danger-link,
+  .app-shell .chip-toggle, .app-shell .chip, .app-shell .row-toggle, .app-shell .pick-row, .app-burger { min-height: 44px; }
+  .app-shell .btn-danger-link, .app-burger, .app-shell .view-toggle button { min-width: 44px; }
+  .app-shell .chip { display: inline-flex; align-items: center; }
+  .app-shell .sort-btn { min-height: 32px; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.app-shell .sort-select { padding: 9px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--paper); font: inherit; font-size: 13.5px; color: var(--ink); }
+.lp a.skip-link, .pf a.skip-link, .app-shell a.skip-link { color: #fff; }

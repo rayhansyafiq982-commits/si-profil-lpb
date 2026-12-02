@@ -45,6 +45,7 @@ export default function LandingPage() {
 
   return (
     <div className="lp">
+      <a href="#isi" className="skip-link">Lewati ke isi</a>
       <header className="lp-head">
         <div className="wrap">
           <a href="#beranda" className="lp-brand">
@@ -66,7 +67,7 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <main className="lp-main">
+      <main className="lp-main" id="isi" tabIndex={-1}>
         <section id="beranda" className="lp-hero">
           <div className="lp-blob1" />
           <div className="lp-blob2" />

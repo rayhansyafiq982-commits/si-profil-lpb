@@ -7,6 +7,11 @@ import { supabase, catatLog, KATEGORI_PROGRAM, KELAS_OPSI, LEGALITAS_OPSI } from
 import { useRole } from '../../../../lib/RoleContext';
 import QRCode from 'qrcode';
 import Icon from '../../../../components/Icon';
+import { AField, FormAlert, pesanGagal, fokusGalatPertama } from '../../../../components/AdminForm';
+
+const TAHUN_INI = new Date().getFullYear();
+const cekTahun = (v) => { const t = Number(v); return Number.isInteger(t) && t >= 1990 && t <= TAHUN_INI + 1; };
+const cekHp = (v) => !v || /^(\+62|62|0)8\d{7,12}$/.test(String(v).replace(/[\s-]/g, ''));
 
 export default function UmkmDetail() {
   const { id } = useParams();
@@ -22,6 +27,7 @@ export default function UmkmDetail() {
   const [log, setLog] = useState([]);
   const [statusList, setStatusList] = useState([]);
   const [savingStatus, setSavingStatus] = useState(false);
+  const [aksiErr, setAksiErr] = useState('');
 
   const [showProgramForm, setShowProgramForm] = useState(false);
   const [newProgram, setNewProgram] = useState({ kategori: 'Pelatihan', nama_program: '', tahun: 2026, tanggal: '', status: 'Selesai' });
@@ -37,10 +43,12 @@ export default function UmkmDetail() {
     setSavingStatus(true);
     const statusTerbaru = [...statusList].sort((a, b) => b.tahun - a.tahun)[0]?.status;
     const statusBaru = statusTerbaru === 'Aktif' ? 'Tidak Aktif' : 'Aktif';
-    await supabase.from('status_tahunan').upsert(
+    const { error } = await supabase.from('status_tahunan').upsert(
       { id_umkm: id, tahun: 2026, status: statusBaru },
       { onConflict: 'id_umkm,tahun' }
     );
+    if (error) { setAksiErr(pesanGagal(error)); setSavingStatus(false); return; }
+    setAksiErr('');
     await catatLog(id, 'Ubah Status', `Status ${umkm.nama_umkm} diubah jadi ${statusBaru}`);
     setSavingStatus(false);
     loadAll();
@@ -70,6 +78,16 @@ export default function UmkmDetail() {
   const [editProfil, setEditProfil] = useState(false);
   const [profilForm, setProfilForm] = useState(null);
   const [savingProfil, setSavingProfil] = useState(false);
+  const [profilErr, setProfilErr] = useState({});
+  const [profilSaveErr, setProfilSaveErr] = useState('');
+  const [legalSaveErr, setLegalSaveErr] = useState('');
+  const [produkErr, setProdukErr] = useState('');
+  const [kemasanErr, setKemasanErr] = useState('');
+  const [pkSaveErr, setPkSaveErr] = useState('');
+  const [kelasErr, setKelasErr] = useState('');
+  const [kelasSaveErr, setKelasSaveErr] = useState('');
+  const [programErr, setProgramErr] = useState({});
+  const [programSaveErr, setProgramSaveErr] = useState('');
 
   const [editLegalitas, setEditLegalitas] = useState(false);
   const [legalitasChips, setLegalitasChips] = useState([]);
@@ -82,17 +100,46 @@ export default function UmkmDetail() {
   function mulaiEditProfil() {
     if (!isAdmin) return;
     setProfilForm({ ...umkm });
+    setProfilErr({});
+    setProfilSaveErr('');
     setEditProfil(true);
   }
 
-  async function simpanProfil() {
-    if (!isAdmin) return;
+  function cekProfil(f = profilForm) {
+    const e = {};
+    if (!String(f.nama_umkm || '').trim()) e.nama_umkm = 'Nama UMKM wajib diisi.';
+    if (f.tahun_masuk && !cekTahun(f.tahun_masuk)) e.tahun_masuk = `Tulis tahun 4 angka antara 1990 dan ${TAHUN_INI + 1}.`;
+    if (!cekHp(f.no_hp)) e.no_hp = 'Nomor HP diawali 08 atau +62, 10–13 angka. Contoh: 0812 3456 7890.';
+    return e;
+  }
+  function ubahProfil(key, value) {
+    const baru = { ...profilForm, [key]: value };
+    setProfilForm(baru);
+    if (profilErr[key] && !cekProfil(baru)[key]) setProfilErr({ ...profilErr, [key]: undefined });
+  }
+  // Saat keluar kolom hanya cek format; kolom wajib yang kosong baru dilaporkan saat Simpan
+  // (supaya pesan tidak muncul mendadak dan menggeser tombol Simpan yang sedang diklik).
+  function blurProfil(key) {
+    if (!String(profilForm[key] ?? '').trim()) return;
+    setProfilErr((prev) => ({ ...prev, [key]: cekProfil()[key] }));
+  }
+
+  async function simpanProfil(ev) {
+    ev?.preventDefault();
+    if (!isAdmin || savingProfil) return;
+    const e = cekProfil();
+    setProfilErr(e);
+    if (fokusGalatPertama(e, ['nama_umkm', 'no_hp', 'tahun_masuk'], 'ep-')) return;
     setSavingProfil(true);
-    await supabase.from('master_umkm').update({
-      ...profilForm,
+    setProfilSaveErr('');
+    const { akses_token, ...tanpaToken } = profilForm;
+    const { error } = await supabase.from('master_umkm').update({
+      ...tanpaToken,
+      nama_umkm: profilForm.nama_umkm.trim(),
       tahun_masuk: profilForm.tahun_masuk ? parseInt(profilForm.tahun_masuk, 10) : null,
       updated_at: new Date().toISOString(),
     }).eq('id_umkm', id);
+    if (error) { setProfilSaveErr(pesanGagal(error)); setSavingProfil(false); return; }
     await catatLog(id, 'Edit Profil (Admin)', 'Profil diperbarui oleh Fasilitator');
     setSavingProfil(false);
     setEditProfil(false);
@@ -103,6 +150,7 @@ export default function UmkmDetail() {
     if (!isAdmin) return;
     setLegalitasChips(legalitas.filter((l) => l.jenis_legalitas).map((l) => l.jenis_legalitas));
     setCatatanLegalitas(legalitas.find((l) => l.catatan)?.catatan || '');
+    setLegalSaveErr('');
     setEditLegalitas(true);
   }
 
@@ -112,12 +160,15 @@ export default function UmkmDetail() {
 
   async function simpanLegalitas() {
     if (!isAdmin) return;
-    await supabase.from('legalitas').delete().eq('id_umkm', id);
+    setLegalSaveErr('');
+    const hapus = await supabase.from('legalitas').delete().eq('id_umkm', id);
+    if (hapus.error) { setLegalSaveErr(pesanGagal(hapus.error)); return; }
     if (legalitasChips.length > 0 || catatanLegalitas) {
       const rows = legalitasChips.length > 0
         ? legalitasChips.map((jenis) => ({ id_umkm: id, jenis_legalitas: jenis, catatan: catatanLegalitas || null }))
         : [{ id_umkm: id, jenis_legalitas: null, catatan: catatanLegalitas }];
-      await supabase.from('legalitas').insert(rows);
+      const { error } = await supabase.from('legalitas').insert(rows);
+      if (error) { setLegalSaveErr(pesanGagal(error) + ' Pilihan legalitas di layar belum tersimpan; tekan Simpan lagi.'); return; }
     }
     await catatLog(id, 'Edit Legalitas (Admin)', 'Legalitas diperbarui oleh Fasilitator');
     setEditLegalitas(false);
@@ -125,33 +176,43 @@ export default function UmkmDetail() {
   }
 
   async function tambahProdukAdmin() {
-    if (!isAdmin || !newProduk.nama_produk.trim()) return;
-    await supabase.from('produk').insert({ id_umkm: id, ...newProduk });
+    if (!isAdmin) return;
+    if (!newProduk.nama_produk.trim()) { setProdukErr('Tulis nama produk dulu, mis. "Amplang ikan".'); document.getElementById('np-nama')?.focus(); return; }
+    setProdukErr(''); setPkSaveErr('');
+    const { error } = await supabase.from('produk').insert({ id_umkm: id, ...newProduk, nama_produk: newProduk.nama_produk.trim() });
+    if (error) { setPkSaveErr(pesanGagal(error)); return; }
     await catatLog(id, 'Tambah Produk (Admin)', newProduk.nama_produk);
     setNewProduk({ nama_produk: '', kategori: '', varian: '' });
     loadAll();
   }
   async function hapusProduk(produkId) {
     if (!isAdmin) return;
-    await supabase.from('produk').delete().eq('id', produkId);
+    const { error } = await supabase.from('produk').delete().eq('id', produkId);
+    if (error) { setPkSaveErr(pesanGagal(error)); return; }
     loadAll();
   }
   async function tambahKemasanAdmin() {
-    if (!isAdmin || !newKemasan.jenis_kemasan.trim()) return;
-    await supabase.from('kemasan').insert({ id_umkm: id, ...newKemasan });
+    if (!isAdmin) return;
+    if (!newKemasan.jenis_kemasan.trim()) { setKemasanErr('Tulis jenis kemasan dulu, mis. "Standing pouch".'); document.getElementById('nk-jenis')?.focus(); return; }
+    setKemasanErr(''); setPkSaveErr('');
+    const { error } = await supabase.from('kemasan').insert({ id_umkm: id, ...newKemasan, jenis_kemasan: newKemasan.jenis_kemasan.trim() });
+    if (error) { setPkSaveErr(pesanGagal(error)); return; }
     await catatLog(id, 'Tambah Kemasan (Admin)', newKemasan.jenis_kemasan);
     setNewKemasan({ jenis_kemasan: '', ukuran: '' });
     loadAll();
   }
   async function hapusKemasan(kemasanId) {
     if (!isAdmin) return;
-    await supabase.from('kemasan').delete().eq('id', kemasanId);
+    const { error } = await supabase.from('kemasan').delete().eq('id', kemasanId);
+    if (error) { setPkSaveErr(pesanGagal(error)); return; }
     loadAll();
   }
 
   async function hapusProgram(programId) {
     if (!isAdmin) return;
-    await supabase.from('program_aktivitas').delete().eq('id', programId);
+    const { error } = await supabase.from('program_aktivitas').delete().eq('id', programId);
+    if (error) { setAksiErr(pesanGagal(error)); return; }
+    setAksiErr('');
     await catatLog(id, 'Hapus Program', `Program dihapus (id: ${programId})`);
     loadAll();
   }
@@ -183,18 +244,30 @@ export default function UmkmDetail() {
     setLoading(false);
   }
 
-  async function tambahProgram() {
-    if (!isAdmin || !newProgram.nama_program.trim()) return;
-    await supabase.from('program_aktivitas').insert({ id_umkm: id, ...newProgram, sumber: 'Fasilitator' });
+  async function tambahProgram(ev) {
+    ev?.preventDefault();
+    if (!isAdmin) return;
+    const e = {};
+    if (!newProgram.tahun || !cekTahun(newProgram.tahun)) e.tahun = `Tulis tahun 4 angka, mis. ${TAHUN_INI}.`;
+    if (!newProgram.nama_program.trim()) e.nama_program = 'Tulis nama program, mis. "Sertifikasi Halal".';
+    setProgramErr(e);
+    if (fokusGalatPertama(e, ['tahun', 'nama_program'], 'npg-')) return;
+    setProgramSaveErr('');
+    const { error } = await supabase.from('program_aktivitas').insert({ id_umkm: id, ...newProgram, nama_program: newProgram.nama_program.trim(), sumber: 'Fasilitator' });
+    if (error) { setProgramSaveErr(pesanGagal(error)); return; }
     await catatLog(id, 'Tambah Program', `${newProgram.kategori}: ${newProgram.nama_program}`);
     setNewProgram({ kategori: 'Pelatihan', nama_program: '', tahun: 2026, tanggal: '', status: 'Selesai' });
     setShowProgramForm(false);
     loadAll();
   }
 
-  async function tambahKelas() {
+  async function tambahKelas(ev) {
+    ev?.preventDefault();
     if (!isAdmin) return;
-    await supabase.from('kelas_kemandirian').upsert({ id_umkm: id, ...newKelas }, { onConflict: 'id_umkm,tahun,jenis_penilai' });
+    if (!cekTahun(newKelas.tahun)) { setKelasErr(`Tulis tahun 4 angka, mis. ${TAHUN_INI}.`); document.getElementById('nkl-tahun')?.focus(); return; }
+    setKelasErr(''); setKelasSaveErr('');
+    const { error } = await supabase.from('kelas_kemandirian').upsert({ id_umkm: id, ...newKelas }, { onConflict: 'id_umkm,tahun,jenis_penilai' });
+    if (error) { setKelasSaveErr(pesanGagal(error)); return; }
     await catatLog(id, 'Update Kelas', `${newKelas.jenis_penilai} ${newKelas.tahun}: ${newKelas.kelas}`);
     setShowKelasForm(false);
     loadAll();
@@ -239,6 +312,7 @@ export default function UmkmDetail() {
   return (
     <div style={{ maxWidth: 980, margin: '0 auto' }}>
       <Link href="/admin" className="no-print btn-ghost" style={{ display: 'inline-flex', marginBottom: 12 }}><Icon name="kembali" size={16} /> Kembali ke daftar</Link>
+      <FormAlert pesan={aksiErr} />
 
       <div className="card" style={{ marginBottom: 20 }}>
         {!editProfil ? (
@@ -287,24 +361,43 @@ export default function UmkmDetail() {
             </div>
           </div>
         ) : (
-          <div className="no-print">
-            <h4 style={{ fontSize: 15, marginBottom: 14 }}>Edit Profil UMKM</h4>
+          <form className="no-print" onSubmit={simpanProfil} noValidate>
+            <h4 style={{ fontSize: 15, marginBottom: 14 }}>Edit profil UMKM</h4>
+            <FormAlert pesan={profilSaveErr} onCobaLagi={simpanProfil} />
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
-              <div className="field"><label>Nama UMKM</label><input value={profilForm.nama_umkm || ''} onChange={(e) => setProfilForm({ ...profilForm, nama_umkm: e.target.value })} /></div>
-              <div className="field"><label>Nama Pemilik</label><input value={profilForm.nama_pemilik || ''} onChange={(e) => setProfilForm({ ...profilForm, nama_pemilik: e.target.value })} /></div>
-              <div className="field"><label>No. HP</label><input value={profilForm.no_hp || ''} onChange={(e) => setProfilForm({ ...profilForm, no_hp: e.target.value })} /></div>
-              <div className="field"><label>Tahun Bergabung</label><input type="number" value={profilForm.tahun_masuk || ''} onChange={(e) => setProfilForm({ ...profilForm, tahun_masuk: e.target.value })} /></div>
-              <div className="field"><label>Daerah</label><input value={profilForm.daerah || ''} onChange={(e) => setProfilForm({ ...profilForm, daerah: e.target.value })} /></div>
-              <div className="field"><label>Wilayah</label><input value={profilForm.wilayah || ''} onChange={(e) => setProfilForm({ ...profilForm, wilayah: e.target.value })} /></div>
-              <div className="field"><label>Bidang Usaha</label><input value={profilForm.bidang_usaha || ''} onChange={(e) => setProfilForm({ ...profilForm, bidang_usaha: e.target.value })} /></div>
-              <div className="field"><label>Spesialisasi</label><input value={profilForm.spesialisasi || ''} onChange={(e) => setProfilForm({ ...profilForm, spesialisasi: e.target.value })} /></div>
-              <div className="field" style={{ gridColumn: '1 / -1' }}><label>Produk Unggulan</label><input value={profilForm.produk_unggulan || ''} onChange={(e) => setProfilForm({ ...profilForm, produk_unggulan: e.target.value })} /></div>
+              <AField id="ep-nama_umkm" label="Nama UMKM" error={profilErr.nama_umkm}>
+                {(a) => <input {...a} value={profilForm.nama_umkm || ''} onChange={(e) => ubahProfil('nama_umkm', e.target.value)} onBlur={() => blurProfil('nama_umkm')} autoComplete="organization" />}
+              </AField>
+              <AField id="ep-nama_pemilik" label="Nama pemilik" optional>
+                {(a) => <input {...a} value={profilForm.nama_pemilik || ''} onChange={(e) => ubahProfil('nama_pemilik', e.target.value)} autoComplete="off" />}
+              </AField>
+              <AField id="ep-no_hp" label="No. HP" optional error={profilErr.no_hp}>
+                {(a) => <input {...a} type="tel" inputMode="tel" value={profilForm.no_hp || ''} onChange={(e) => ubahProfil('no_hp', e.target.value)} onBlur={() => blurProfil('no_hp')} placeholder="0812 3456 7890" />}
+              </AField>
+              <AField id="ep-tahun_masuk" label="Tahun bergabung" optional error={profilErr.tahun_masuk}>
+                {(a) => <input {...a} inputMode="numeric" maxLength={4} value={profilForm.tahun_masuk || ''} onChange={(e) => ubahProfil('tahun_masuk', e.target.value.replace(/\D/g, ''))} onBlur={() => blurProfil('tahun_masuk')} />}
+              </AField>
+              <AField id="ep-daerah" label="Daerah" optional hint="Kelurahan atau desa">
+                {(a) => <input {...a} value={profilForm.daerah || ''} onChange={(e) => ubahProfil('daerah', e.target.value)} />}
+              </AField>
+              <AField id="ep-wilayah" label="Wilayah" optional hint="Kecamatan">
+                {(a) => <input {...a} value={profilForm.wilayah || ''} onChange={(e) => ubahProfil('wilayah', e.target.value)} />}
+              </AField>
+              <AField id="ep-bidang_usaha" label="Bidang usaha" optional>
+                {(a) => <input {...a} value={profilForm.bidang_usaha || ''} onChange={(e) => ubahProfil('bidang_usaha', e.target.value)} />}
+              </AField>
+              <AField id="ep-spesialisasi" label="Spesialisasi" optional>
+                {(a) => <input {...a} value={profilForm.spesialisasi || ''} onChange={(e) => ubahProfil('spesialisasi', e.target.value)} />}
+              </AField>
+              <AField id="ep-produk_unggulan" label="Produk unggulan" optional style={{ gridColumn: '1 / -1' }}>
+                {(a) => <input {...a} value={profilForm.produk_unggulan || ''} onChange={(e) => ubahProfil('produk_unggulan', e.target.value)} />}
+              </AField>
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <button className="btn-secondary" onClick={() => setEditProfil(false)}>Batal</button>
-              <button className="btn-primary" style={{ flex: 1 }} onClick={simpanProfil} disabled={savingProfil}>{savingProfil ? 'Menyimpan...' : 'Simpan Perubahan'}</button>
+              <button type="button" className="btn-secondary" onClick={() => setEditProfil(false)}>Batal</button>
+              <button type="submit" className="btn-primary" style={{ flex: 1, justifyContent: 'center' }} onMouseDown={(e) => e.preventDefault()} disabled={savingProfil} aria-busy={savingProfil}>{savingProfil ? 'Menyimpan…' : 'Simpan perubahan'}</button>
             </div>
-          </div>
+          </form>
         )}
         {showLinkBox && (
           <div className="no-print" style={{ marginTop: 16, borderTop: '1px solid var(--line)', paddingTop: 16, display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
@@ -341,15 +434,21 @@ export default function UmkmDetail() {
             </>
           ) : (
             <div className="no-print">
-              <div className="chip-row" style={{ marginBottom: 10 }}>
-                {LEGALITAS_OPSI.map((opsi) => (
-                  <span key={opsi} className={`chip ${legalitasChips.includes(opsi) ? 'on' : ''}`} style={{ cursor: 'pointer' }} onClick={() => toggleLegalitasChip(opsi)}>{opsi}</span>
-                ))}
-              </div>
-              <div className="field"><label>Catatan</label><input value={catatanLegalitas} onChange={(e) => setCatatanLegalitas(e.target.value)} /></div>
+              <FormAlert pesan={legalSaveErr} onCobaLagi={simpanLegalitas} />
+              <fieldset style={{ border: 0, padding: 0, margin: '0 0 10px' }}>
+                <legend className="sr-only">Jenis legalitas yang dimiliki</legend>
+                <div className="chip-row">
+                  {LEGALITAS_OPSI.map((opsi) => (
+                    <button type="button" key={opsi} className={`chip ${legalitasChips.includes(opsi) ? 'on' : ''}`} aria-pressed={legalitasChips.includes(opsi)} style={{ cursor: 'pointer', fontFamily: 'inherit' }} onClick={() => toggleLegalitasChip(opsi)}>{opsi}</button>
+                  ))}
+                </div>
+              </fieldset>
+              <AField id="el-catatan" label="Catatan" optional>
+                {(a) => <input {...a} value={catatanLegalitas} onChange={(e) => setCatatanLegalitas(e.target.value)} placeholder="mis. PIRT sedang proses perpanjangan" />}
+              </AField>
               <div style={{ display: 'flex', gap: 8 }}>
-                <button className="btn-secondary" onClick={() => setEditLegalitas(false)}>Batal</button>
-                <button className="btn-primary" style={{ flex: 1 }} onClick={simpanLegalitas}>Simpan</button>
+                <button type="button" className="btn-secondary" onClick={() => setEditLegalitas(false)}>Batal</button>
+                <button type="button" className="btn-primary" style={{ flex: 1, justifyContent: 'center' }} onClick={simpanLegalitas}>Simpan</button>
               </div>
             </div>
           )}
@@ -364,7 +463,7 @@ export default function UmkmDetail() {
               {produk.map((p) => (
                 <li key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                   <span>{p.nama_produk} {p.varian && `(${p.varian})`}</span>
-                  {editProdukKemasan && <button className="no-print" onClick={() => hapusProduk(p.id)} style={{ background: 'none', border: 'none', color: 'var(--clay)', fontSize: 11, cursor: 'pointer' }}>Hapus</button>}
+                  {editProdukKemasan && <button type="button" className="no-print btn-danger-link" onClick={() => hapusProduk(p.id)} aria-label={`Hapus produk ${p.nama_produk}`}>Hapus</button>}
                 </li>
               ))}
             </ul>
@@ -374,22 +473,27 @@ export default function UmkmDetail() {
               {kemasan.map((k) => (
                 <div key={k.id} style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span>Kemasan: {k.jenis_kemasan}</span>
-                  {editProdukKemasan && <button className="no-print" onClick={() => hapusKemasan(k.id)} style={{ background: 'none', border: 'none', color: 'var(--clay)', fontSize: 11, cursor: 'pointer' }}>Hapus</button>}
+                  {editProdukKemasan && <button type="button" className="no-print btn-danger-link" onClick={() => hapusKemasan(k.id)} aria-label={`Hapus kemasan ${k.jenis_kemasan}`}>Hapus</button>}
                 </div>
               ))}
             </div>
           )}
           {isAdmin && editProdukKemasan && (
             <div className="no-print" style={{ marginTop: 14, borderTop: '1px solid var(--line)', paddingTop: 14 }}>
-              <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-                <input placeholder="Nama produk baru" value={newProduk.nama_produk} onChange={(e) => setNewProduk({ ...newProduk, nama_produk: e.target.value })} style={{ flex: 1, padding: '8px 10px', border: '1.4px solid var(--line)', borderRadius: 6, fontSize: 12.5 }} />
-                <button className="btn-secondary" style={{ fontSize: 11.5, padding: '6px 10px' }} onClick={tambahProdukAdmin}>+ Produk</button>
-              </div>
-              <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-                <input placeholder="Jenis kemasan baru" value={newKemasan.jenis_kemasan} onChange={(e) => setNewKemasan({ ...newKemasan, jenis_kemasan: e.target.value })} style={{ flex: 1, padding: '8px 10px', border: '1.4px solid var(--line)', borderRadius: 6, fontSize: 12.5 }} />
-                <button className="btn-secondary" style={{ fontSize: 11.5, padding: '6px 10px' }} onClick={tambahKemasanAdmin}>+ Kemasan</button>
-              </div>
-              <button className="btn-ghost" onClick={() => setEditProdukKemasan(false)}>Selesai edit</button>
+              <FormAlert pesan={pkSaveErr} />
+              <form onSubmit={(e) => { e.preventDefault(); tambahProdukAdmin(); }} noValidate style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+                <AField id="np-nama" label="Produk baru" error={produkErr} style={{ flex: 1, marginBottom: 10 }}>
+                  {(a) => <input {...a} value={newProduk.nama_produk} onChange={(e) => { setNewProduk({ ...newProduk, nama_produk: e.target.value }); if (produkErr && e.target.value.trim()) setProdukErr(''); }} placeholder="mis. Amplang ikan" />}
+                </AField>
+                <button type="submit" className="btn-secondary" style={{ marginTop: 24 }}><Icon name="tambah" size={15} /> Tambah</button>
+              </form>
+              <form onSubmit={(e) => { e.preventDefault(); tambahKemasanAdmin(); }} noValidate style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+                <AField id="nk-jenis" label="Kemasan baru" error={kemasanErr} style={{ flex: 1, marginBottom: 10 }}>
+                  {(a) => <input {...a} value={newKemasan.jenis_kemasan} onChange={(e) => { setNewKemasan({ ...newKemasan, jenis_kemasan: e.target.value }); if (kemasanErr && e.target.value.trim()) setKemasanErr(''); }} placeholder="mis. Standing pouch" />}
+                </AField>
+                <button type="submit" className="btn-secondary" style={{ marginTop: 24 }}><Icon name="tambah" size={15} /> Tambah</button>
+              </form>
+              <button type="button" className="btn-ghost" onClick={() => { setEditProdukKemasan(false); setProdukErr(''); setKemasanErr(''); setPkSaveErr(''); }}>Selesai edit</button>
             </div>
           )}
         </div>
@@ -398,28 +502,32 @@ export default function UmkmDetail() {
       <div className="card" style={{ marginBottom: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <h4 style={{ fontSize: 15 }}>Kelas Kemandirian</h4>
-          {isAdmin && <button className="btn-ghost no-print" onClick={() => setShowKelasForm(!showKelasForm)}>+ Update kelas</button>}
+          {isAdmin && <button type="button" className="btn-ghost no-print" onClick={() => setShowKelasForm(!showKelasForm)} aria-expanded={showKelasForm}><Icon name="tambah" size={15} /> Update kelas</button>}
         </div>
         {isAdmin && showKelasForm && (
-          <div className="no-print" style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <div className="field" style={{ margin: 0 }}>
-              <label>Tahun</label>
-              <input type="number" value={newKelas.tahun} onChange={(e) => setNewKelas({ ...newKelas, tahun: parseInt(e.target.value) })} style={{ width: 90 }} />
+          <form className="no-print" onSubmit={tambahKelas} noValidate style={{ marginBottom: 14 }}>
+            <FormAlert pesan={kelasSaveErr} onCobaLagi={tambahKelas} />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+              <AField id="nkl-tahun" label="Tahun" error={kelasErr} style={{ margin: 0 }}>
+                {(a) => <input {...a} inputMode="numeric" maxLength={4} value={newKelas.tahun || ''} onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); setNewKelas({ ...newKelas, tahun: v ? parseInt(v, 10) : '' }); if (kelasErr && cekTahun(v)) setKelasErr(''); }} style={{ width: 100 }} />}
+              </AField>
+              <AField id="nkl-penilai" label="Penilai" style={{ margin: 0 }}>
+                {(a) => (
+                  <select {...a} value={newKelas.jenis_penilai} onChange={(e) => setNewKelas({ ...newKelas, jenis_penilai: e.target.value })}>
+                    <option value="PAMA">PAMA</option><option value="YDBA">YDBA</option>
+                  </select>
+                )}
+              </AField>
+              <AField id="nkl-kelas" label="Kelas" style={{ margin: 0 }}>
+                {(a) => (
+                  <select {...a} value={newKelas.kelas} onChange={(e) => setNewKelas({ ...newKelas, kelas: e.target.value })}>
+                    {KELAS_OPSI.map((k) => <option key={k} value={k}>{k}</option>)}
+                  </select>
+                )}
+              </AField>
+              <button type="submit" className="btn-primary" style={{ marginTop: 24 }}>Simpan kelas</button>
             </div>
-            <div className="field" style={{ margin: 0 }}>
-              <label>Penilai</label>
-              <select value={newKelas.jenis_penilai} onChange={(e) => setNewKelas({ ...newKelas, jenis_penilai: e.target.value })}>
-                <option value="PAMA">PAMA</option><option value="YDBA">YDBA</option>
-              </select>
-            </div>
-            <div className="field" style={{ margin: 0 }}>
-              <label>Kelas</label>
-              <select value={newKelas.kelas} onChange={(e) => setNewKelas({ ...newKelas, kelas: e.target.value })}>
-                {KELAS_OPSI.map((k) => <option key={k} value={k}>{k}</option>)}
-              </select>
-            </div>
-            <button className="btn-primary" onClick={tambahKelas}>Simpan</button>
-          </div>
+          </form>
         )}
         <table>
           <thead><tr><th>Tahun</th><th>PAMA</th><th>YDBA</th></tr></thead>
@@ -469,39 +577,42 @@ export default function UmkmDetail() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
           <h4 style={{ fontSize: 15 }}>Program Aktivitas</h4>
           <div className="no-print" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <select value={filterTahunProgram} onChange={(e) => setFilterTahunProgram(e.target.value)} style={{ padding: '7px 10px', border: '1.4px solid var(--line)', borderRadius: 8, fontSize: 12.5 }}>
+            <select aria-label="Saring program menurut tahun" value={filterTahunProgram} onChange={(e) => setFilterTahunProgram(e.target.value)} style={{ padding: '7px 10px', border: '1.4px solid var(--line)', borderRadius: 8, fontSize: 12.5 }}>
               <option value="semua">Semua Tahun</option>
               {[...new Set(program.map((p) => p.tahun))].sort((a, b) => b - a).map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
-            {isAdmin && <button className="btn-ghost" onClick={() => setShowProgramForm(!showProgramForm)}>+ Catat program</button>}
+            {isAdmin && <button type="button" className="btn-ghost" onClick={() => setShowProgramForm(!showProgramForm)} aria-expanded={showProgramForm}><Icon name="tambah" size={15} /> Catat program</button>}
           </div>
         </div>
         {isAdmin && showProgramForm && (
-          <div className="no-print" style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <div className="field" style={{ margin: 0 }}>
-              <label>Tahun</label>
-              <input type="number" value={newProgram.tahun} onChange={(e) => setNewProgram({ ...newProgram, tahun: parseInt(e.target.value) || '' })} style={{ width: 90 }} />
+          <form className="no-print" onSubmit={tambahProgram} noValidate style={{ marginBottom: 14 }}>
+            <FormAlert pesan={programSaveErr} onCobaLagi={tambahProgram} />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+              <AField id="npg-tahun" label="Tahun" error={programErr.tahun} style={{ margin: 0 }}>
+                {(a) => <input {...a} inputMode="numeric" maxLength={4} value={newProgram.tahun || ''} onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); setNewProgram({ ...newProgram, tahun: v ? parseInt(v, 10) : '' }); if (programErr.tahun && cekTahun(v)) setProgramErr({ ...programErr, tahun: undefined }); }} style={{ width: 100 }} />}
+              </AField>
+              <AField id="npg-kategori" label="Kategori" style={{ margin: 0 }}>
+                {(a) => (
+                  <select {...a} value={newProgram.kategori} onChange={(e) => setNewProgram({ ...newProgram, kategori: e.target.value })}>
+                    {KATEGORI_PROGRAM.map((k) => <option key={k} value={k}>{k}</option>)}
+                  </select>
+                )}
+              </AField>
+              <AField id="npg-nama_program" label="Nama program" error={programErr.nama_program} style={{ margin: 0, flex: 1, minWidth: 180 }}>
+                {(a) => <input {...a} value={newProgram.nama_program} onChange={(e) => { setNewProgram({ ...newProgram, nama_program: e.target.value }); if (programErr.nama_program && e.target.value.trim()) setProgramErr({ ...programErr, nama_program: undefined }); }} />}
+              </AField>
+              <AField id="npg-tanggal" label="Tanggal" optional style={{ margin: 0 }}>
+                {(a) => (
+                  <input {...a} type="date" value={newProgram.tanggal} onChange={(e) => {
+                    const tgl = e.target.value;
+                    const tahunDariTanggal = tgl ? parseInt(tgl.slice(0, 4), 10) : newProgram.tahun;
+                    setNewProgram({ ...newProgram, tanggal: tgl, tahun: tahunDariTanggal });
+                  }} />
+                )}
+              </AField>
+              <button type="submit" className="btn-primary" style={{ marginTop: 24 }}>Simpan program</button>
             </div>
-            <div className="field" style={{ margin: 0 }}>
-              <label>Kategori</label>
-              <select value={newProgram.kategori} onChange={(e) => setNewProgram({ ...newProgram, kategori: e.target.value })}>
-                {KATEGORI_PROGRAM.map((k) => <option key={k} value={k}>{k}</option>)}
-              </select>
-            </div>
-            <div className="field" style={{ margin: 0, flex: 1, minWidth: 180 }}>
-              <label>Nama Program</label>
-              <input value={newProgram.nama_program} onChange={(e) => setNewProgram({ ...newProgram, nama_program: e.target.value })} />
-            </div>
-            <div className="field" style={{ margin: 0 }}>
-              <label>Tanggal (opsional)</label>
-              <input type="date" value={newProgram.tanggal} onChange={(e) => {
-                const tgl = e.target.value;
-                const tahunDariTanggal = tgl ? parseInt(tgl.slice(0, 4), 10) : newProgram.tahun;
-                setNewProgram({ ...newProgram, tanggal: tgl, tahun: tahunDariTanggal });
-              }} />
-            </div>
-            <button className="btn-primary" onClick={tambahProgram} disabled={!newProgram.tahun}>Simpan</button>
-          </div>
+          </form>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12 }}>
           {KATEGORI_PROGRAM.map((kat) => (
@@ -514,27 +625,32 @@ export default function UmkmDetail() {
                 const isOpen = expandedProgram[groupKey];
                 return (
                   <div key={groupKey} style={{ padding: '5px 0', borderTop: i > 0 ? '1px solid var(--line)' : 'none' }}>
-                    <div
-                      onClick={() => setExpandedProgram({ ...expandedProgram, [groupKey]: !isOpen })}
-                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6, cursor: g.count > 1 ? 'pointer' : 'default' }}
-                    >
-                      <span style={{ fontSize: 12 }}>
-                        {g.nama}
-                        {g.count > 1 && <span style={{ color: 'var(--teal-500)', fontWeight: 700 }}> · {g.count}x</span>}
-                        {g.bulanLabel && <span style={{ color: 'var(--ink-soft)' }}> ({g.bulanLabel})</span>}
-                      </span>
-                      {g.count === 1 ? (
-                        isAdmin && <button className="no-print" onClick={(e) => { e.stopPropagation(); hapusProgram(g.entries[0].id); }} style={{ background: 'none', border: 'none', color: 'var(--clay)', fontSize: 11, cursor: 'pointer', flexShrink: 0 }}>Hapus</button>
+                    {(() => {
+                      const label = (
+                        <span style={{ fontSize: 12 }}>
+                          {g.nama}
+                          {g.count > 1 && <span style={{ color: 'var(--teal-500)', fontWeight: 700 }}> · {g.count}x</span>}
+                          {g.bulanLabel && <span style={{ color: 'var(--ink-soft)' }}> ({g.bulanLabel})</span>}
+                        </span>
+                      );
+                      return g.count === 1 ? (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
+                          {label}
+                          {isAdmin && <button type="button" className="no-print btn-danger-link" onClick={() => hapusProgram(g.entries[0].id)} aria-label={`Hapus program ${g.nama}`}>Hapus</button>}
+                        </div>
                       ) : (
-                        <span style={{ fontSize: 11, color: 'var(--ink-soft)', flexShrink: 0 }}>{isOpen ? '▲' : '▼'}</span>
-                      )}
-                    </div>
+                        <button type="button" className="row-toggle" aria-expanded={Boolean(isOpen)} onClick={() => setExpandedProgram({ ...expandedProgram, [groupKey]: !isOpen })}>
+                          {label}
+                          <Icon name="bawah" size={14} />
+                        </button>
+                      );
+                    })()}
                     {isOpen && g.count > 1 && (
                       <div className="no-print" style={{ marginTop: 4, paddingLeft: 10, borderLeft: '2px solid var(--line)' }}>
                         {g.entries.map((e) => (
                           <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, padding: '3px 0', color: 'var(--ink-soft)' }}>
                             <span>{e.tanggal ? new Date(e.tanggal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : `Tahun ${e.tahun}`}</span>
-                            {isAdmin && <button onClick={() => hapusProgram(e.id)} style={{ background: 'none', border: 'none', color: 'var(--clay)', fontSize: 11, cursor: 'pointer' }}>Hapus</button>}
+                            {isAdmin && <button type="button" className="btn-danger-link" onClick={() => hapusProgram(e.id)} aria-label={`Hapus ${g.nama} ${e.tanggal || e.tahun}`}>Hapus</button>}
                           </div>
                         ))}
                       </div>

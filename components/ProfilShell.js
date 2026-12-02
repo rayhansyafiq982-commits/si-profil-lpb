@@ -8,6 +8,7 @@ import '../app/profil-form.css';
 export default function ProfilShell({ children, backHref = '/', backLabel = 'Beranda' }) {
   return (
     <div className="pf">
+      <a href="#isi" className="skip-link">Lewati ke isi</a>
       <header className="pf-head">
         <div className="pf-head-in">
           <Link href="/" className="pf-brand" aria-label="SI-PROFIL, ke beranda">
@@ -24,7 +25,7 @@ export default function ProfilShell({ children, backHref = '/', backLabel = 'Ber
           )}
         </div>
       </header>
-      <main className="pf-main">{children}</main>
+      <main className="pf-main" id="isi" tabIndex={-1}>{children}</main>
       <footer className="pf-foot">
         <MitraLogos kecil />
         <p>© 2026 LPB Pama Bessai Berinta · Bontang, Kalimantan Timur</p>

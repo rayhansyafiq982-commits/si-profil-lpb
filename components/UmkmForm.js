@@ -175,7 +175,9 @@ export default function UmkmForm({ mode, existingData }) {
     if (hp && !/^(\+62|62|0)8\d{7,12}$/.test(hp)) e.no_hp = 'Nomor HP diawali 08 atau +62, 10–13 angka. Contoh: 0812 3456 7890.';
     return e;
   }
+  // Saat keluar kolom hanya cek format; kolom wajib kosong baru dilaporkan saat Lanjut.
   function blurProfil(key) {
+    if (!String(profil[key] ?? '').trim()) return;
     const e = cekProfil();
     setErrors((prev) => ({ ...prev, [key]: e[key] }));
   }
@@ -427,7 +429,7 @@ export default function UmkmForm({ mode, existingData }) {
           </div>
 
           <div className="pf-actions">
-            <button type="submit" className="pf-btn pf-btn-primary">Lanjut ke legalitas</button>
+            <button type="submit" className="pf-btn pf-btn-primary" onMouseDown={(e) => e.preventDefault()}>Lanjut ke legalitas</button>
           </div>
         </form>
       )}
