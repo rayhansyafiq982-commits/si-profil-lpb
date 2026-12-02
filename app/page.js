@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import './landing.css';
 import MitraLogos from '../components/MitraLogos';
+import GaleriKegiatan from '../components/GaleriKegiatan';
 
 const BAGIAN = [
   { id: 'beranda', label: 'Beranda' },
   { id: 'tentang', label: 'Tentang LPB' },
   { id: 'pembinaan', label: 'Metode Pembinaan' },
+  { id: 'kegiatan', label: 'Kegiatan' },
   { id: 'faq', label: 'Pertanyaan Umum' },
 ];
 
@@ -61,8 +63,9 @@ export default function LandingPage() {
             ))}
           </nav>
           <Link href="/admin/login" className="lp-btn-login">
-            <span className="ms">login</span>
-            Masuk Fasilitator
+            <span className="ms" aria-hidden="true">login</span>
+            <span className="lp-login-panjang">Masuk Fasilitator</span>
+            <span className="lp-login-pendek">Masuk</span>
           </Link>
         </div>
       </header>
@@ -169,6 +172,17 @@ export default function LandingPage() {
                 </div>
               </div>
             </div>
+          </div>
+        </section>
+
+        <section id="kegiatan" className="sec">
+          <div className="wrap">
+            <div className="lp-head-block">
+              <span className="lp-pill gold"><span className="ms">photo_camera</span> Dokumentasi</span>
+              <h2>Kegiatan di Lapangan</h2>
+              <p>Kegiatan pelatihan, pendampingan, dan pemasaran bersama UMKM binaan di Bontang dan Kutai Timur sepanjang 2026. Ketuk foto untuk melihat lebih besar.</p>
+            </div>
+            <GaleriKegiatan />
           </div>
         </section>
 
