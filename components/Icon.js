@@ -18,6 +18,14 @@ const PATHS = {
   dompet: 'M4 7a2 2 0 0 1 2-2h12v4M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2Zm12 7h.01',
   chevron: 'M9 6l6 6-6 6',
   mata: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+  centang: 'M5 12.5l4.5 4.5L19 7.5',
+  tambah: 'M12 5v14M5 12h14',
+  hapus: 'M5 7h14M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
+  kembali: 'M15 6l-6 6 6 6',
+  salin: 'M9 9h10v10H9V9Zm-4 6V5h10',
+  kunci: 'M6 11h12v9H6v-9Zm2 0V8a4 4 0 1 1 8 0v3',
+  peringatan: 'M12 9v4m0 3h.01M10.3 4.3 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z',
+  simpan: 'M5 4h11l3 3v13H5V4Zm3 0v5h7V4M8 20v-6h8v6',
 };
 
 export default function Icon({ name, size = 18, strokeWidth = 1.8, style }) {

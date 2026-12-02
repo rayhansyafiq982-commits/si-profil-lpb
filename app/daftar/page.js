@@ -1,19 +1,20 @@
 'use client';
 
 import UmkmForm from '../../components/UmkmForm';
+import ProfilShell from '../../components/ProfilShell';
 
 export default function DaftarPage() {
   return (
-    <div style={{ maxWidth: 560, margin: '0 auto', padding: '32px 20px 0' }}>
-      <img src="/logo-master.png" alt="Logo LPB" style={{ width: 52, height: 52, marginBottom: 12 }} />
-      <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 11, color: 'var(--teal-500)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 8 }}>
-        SI-PROFIL · LPB Pama Bessai Berinta
+    <ProfilShell>
+      <div className="pf-intro">
+        <span className="pf-eyebrow">Calon mitra baru</span>
+        <h1 className="pf-title">Daftar UMKM baru</h1>
+        <p className="pf-lead">
+          Isi data usaha Anda dalam lima langkah. Setelah selesai, Anda menerima link dan QR pribadi
+          untuk memperbarui data kapan saja.
+        </p>
       </div>
-      <h1 style={{ fontSize: 26 }}>Daftar UMKM Baru</h1>
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginTop: 8 }}>
-        Setelah selesai, Anda akan mendapatkan link/QR pribadi untuk update data ini kapan saja di kemudian hari.
-      </p>
       <UmkmForm mode="baru" />
-    </div>
+    </ProfilShell>
   );
 }

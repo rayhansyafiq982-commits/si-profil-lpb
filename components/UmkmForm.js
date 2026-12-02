@@ -1,58 +1,101 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
-import { supabase, generateNextUmkmId, catatLog, LEGALITAS_OPSI } from '../lib/supabase';
+import { supabase, LEGALITAS_OPSI } from '../lib/supabase';
+import Icon from './Icon';
 
 const BIDANG_OPSI = ['Kuliner', 'Pertanian', 'Peternakan', 'Perikanan', 'Kerajinan', 'Jasa', 'Lainnya'];
+const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+// Terima "12.000.000", "12000000", "Rp 12 000 000" atau "12,5" (desimal) lalu kembalikan angka.
+function parseRupiah(raw) {
+  if (raw == null) return NaN;
+  let s = String(raw).replace(/rp/gi, '').replace(/\s/g, '');
+  if (!s) return NaN;
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  else if (/^\d{1,3}(,\d{3})+$/.test(s)) s = s.replace(/,/g, '');
+  else s = s.replace(',', '.');
+  return parseFloat(s);
+}
+const rupiah = (n) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+
+function nilaiAwal(existingData) {
+  const u = existingData?.umkm || {};
+  return {
+    profil: {
+      nama_umkm: u.nama_umkm || '',
+      nama_pemilik: u.nama_pemilik || '',
+      no_hp: u.no_hp || '',
+      daerah: u.daerah || '',
+      wilayah: u.wilayah || '',
+      tahun_masuk: u.tahun_masuk || '',
+      bidang_usaha: u.bidang_usaha || '',
+      spesialisasi: u.spesialisasi || '',
+      produk_unggulan: u.produk_unggulan || '',
+    },
+    legalitasChips: (existingData?.legalitas || []).map((l) => l.jenis_legalitas).filter((v) => LEGALITAS_OPSI.includes(v)),
+    catatanLegalitas: (existingData?.legalitas || []).find((l) => l.catatan)?.catatan || '',
+    produkList: existingData?.produk?.length ? existingData.produk : [{ nama_produk: '', kategori: '', varian: '' }],
+    kemasanList: existingData?.kemasan?.length ? existingData.kemasan : [{ jenis_kemasan: '', ukuran: '' }],
+    pelatihanList: [''],
+  };
+}
+
+// Satu kolom isian dengan label, petunjuk dan pesan galat yang terhubung lewat aria-describedby.
+function Field({ id, label, optional, required, hint, error, children }) {
+  const describedBy = [hint && `${id}-hint`, error && `${id}-err`].filter(Boolean).join(' ') || undefined;
+  return (
+    <div className="pf-field">
+      <label className="pf-label" htmlFor={id}>
+        {label}
+        {optional && <span className="pf-opt">(opsional)</span>}
+        {required && <span className="pf-req">Wajib</span>}
+      </label>
+      {children({ id, 'aria-describedby': describedBy, 'aria-invalid': error ? 'true' : undefined })}
+      {hint && <div className="pf-hint" id={`${id}-hint`}>{hint}</div>}
+      {error && (
+        <div className="pf-error" id={`${id}-err`}>
+          <Icon name="peringatan" size={15} /> {error}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function UmkmForm({ mode, existingData }) {
   // mode: 'baru' | 'update'
   const isUpdate = mode === 'update';
+  const LANGKAH = isUpdate
+    ? ['Profil', 'Legalitas', 'Produk', 'Kemasan', 'Omzet']
+    : ['Profil', 'Legalitas', 'Produk', 'Kemasan', 'Pelatihan'];
 
+  const awal = nilaiAwal(existingData);
   const [step, setStep] = useState(1);
+  const [stepTerjauh, setStepTerjauh] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [selesai, setSelesai] = useState(false);
   const [hasilLink, setHasilLink] = useState(null);
   const [qrDataUrl, setQrDataUrl] = useState(null);
+  const [tersalin, setTersalin] = useState(false);
+  const [errors, setErrors] = useState({});
 
-  const [profil, setProfil] = useState({
-    nama_umkm: existingData?.umkm?.nama_umkm || '',
-    nama_pemilik: existingData?.umkm?.nama_pemilik || '',
-    no_hp: existingData?.umkm?.no_hp || '',
-    daerah: existingData?.umkm?.daerah || '',
-    wilayah: existingData?.umkm?.wilayah || '',
-    tahun_masuk: existingData?.umkm?.tahun_masuk || '',
-    bidang_usaha: existingData?.umkm?.bidang_usaha || '',
-    spesialisasi: existingData?.umkm?.spesialisasi || '',
-    produk_unggulan: existingData?.umkm?.produk_unggulan || '',
-  });
-  const [legalitasChips, setLegalitasChips] = useState(
-    (existingData?.legalitas || []).map((l) => l.jenis_legalitas).filter((v) => LEGALITAS_OPSI.includes(v))
-  );
-  const [catatanLegalitas, setCatatanLegalitas] = useState(
-    (existingData?.legalitas || []).find((l) => l.catatan)?.catatan || ''
-  );
-  const [produkList, setProdukList] = useState(
-    existingData?.produk?.length ? existingData.produk : [{ nama_produk: '', kategori: '', varian: '' }]
-  );
-  const [kemasanList, setKemasanList] = useState(
-    existingData?.kemasan?.length ? existingData.kemasan : [{ jenis_kemasan: '', ukuran: '' }]
-  );
+  const [profil, setProfil] = useState(awal.profil);
+  const [legalitasChips, setLegalitasChips] = useState(awal.legalitasChips);
+  const [catatanLegalitas, setCatatanLegalitas] = useState(awal.catatanLegalitas);
+  const [produkList, setProdukList] = useState(awal.produkList);
+  const [kemasanList, setKemasanList] = useState(awal.kemasanList);
+  const [pelatihanList, setPelatihanList] = useState(awal.pelatihanList);
 
   const now = new Date();
-  const bulanNama = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
   const bulanIni = now.getMonth() + 1;
   const tahunIni = now.getFullYear();
   const [omzetInput, setOmzetInput] = useState('');
   const [profitInput, setProfitInput] = useState('');
-  const [omzetDilewati, setOmzetDilewati] = useState(false);
   const riwayatOmzet = existingData?.omzetRiwayat || [];
-  const [pelatihanList, setPelatihanList] = useState(['']);
-  function updatePelatihan(i, value) {
-    setPelatihanList((prev) => prev.map((p, idx) => idx === i ? value : p));
-  }
+
+  const judulRef = useRef(null);
 
   // Honeypot anti-bot: field ini disembunyikan dari mata manusia lewat CSS,
   // tapi bot yang isi form otomatis biasanya tetap mengisinya.
@@ -61,19 +104,21 @@ export default function UmkmForm({ mode, existingData }) {
   // Simpan draft otomatis ke perangkat ini supaya isian tidak hilang kalau sinyal putus di tengah jalan.
   const draftKey = `siprofil_draft_${mode}_${existingData?.umkm?.id_umkm || 'baru'}`;
   const [draftDipulihkan, setDraftDipulihkan] = useState(false);
+  const [draftTersimpan, setDraftTersimpan] = useState(false);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(draftKey);
       if (saved) {
         const d = JSON.parse(saved);
+        if (!d.diubah) { localStorage.removeItem(draftKey); return; }
         if (d.profil) setProfil(d.profil);
         if (d.legalitasChips) setLegalitasChips(d.legalitasChips);
         if (d.catatanLegalitas) setCatatanLegalitas(d.catatanLegalitas);
         if (d.produkList) setProdukList(d.produkList);
         if (d.kemasanList) setKemasanList(d.kemasanList);
         if (d.pelatihanList) setPelatihanList(d.pelatihanList);
-        if (d.step) setStep(d.step);
+        if (d.step) { setStep(d.step); setStepTerjauh(d.stepTerjauh || d.step); }
         setDraftDipulihkan(true);
       }
     } catch (e) { /* abaikan kalau localStorage tidak tersedia */ }
@@ -82,8 +127,15 @@ export default function UmkmForm({ mode, existingData }) {
 
   useEffect(() => {
     if (selesai) return;
+    // Draf hanya disimpan setelah ada yang benar-benar diubah, supaya kunjungan kosong
+    // tidak memunculkan pesan "isian dipulihkan" di kunjungan berikutnya.
+    const isi = { profil, legalitasChips, catatanLegalitas, produkList, kemasanList, pelatihanList };
+    const a = nilaiAwal(existingData);
+    const diubah = step > 1 || JSON.stringify(isi) !== JSON.stringify({ profil: a.profil, legalitasChips: a.legalitasChips, catatanLegalitas: a.catatanLegalitas, produkList: a.produkList, kemasanList: a.kemasanList, pelatihanList: a.pelatihanList });
+    if (!diubah) return;
     try {
-      localStorage.setItem(draftKey, JSON.stringify({ step, profil, legalitasChips, catatanLegalitas, produkList, kemasanList, pelatihanList }));
+      localStorage.setItem(draftKey, JSON.stringify({ ...isi, step, stepTerjauh, diubah: true }));
+      setDraftTersimpan(true);
     } catch (e) { /* abaikan kalau localStorage penuh/tidak tersedia */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, profil, legalitasChips, catatanLegalitas, produkList, kemasanList, pelatihanList]);
@@ -92,8 +144,64 @@ export default function UmkmForm({ mode, existingData }) {
     try { localStorage.removeItem(draftKey); } catch (e) {}
   }
 
+  function mulaiDariAwal() {
+    hapusDraft();
+    const a = nilaiAwal(existingData);
+    setProfil(a.profil); setLegalitasChips(a.legalitasChips); setCatatanLegalitas(a.catatanLegalitas);
+    setProdukList(a.produkList); setKemasanList(a.kemasanList); setPelatihanList(a.pelatihanList);
+    setStep(1); setStepTerjauh(1); setErrors({}); setDraftDipulihkan(false);
+  }
+
+  // Pindah langkah: gulir ke atas dan pindahkan fokus ke judul langkah supaya pembaca layar ikut.
+  function keLangkah(n) {
+    setStep(n);
+    setStepTerjauh((s) => Math.max(s, n));
+    setError('');
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      judulRef.current?.focus({ preventScroll: true });
+    });
+  }
+
+  // ---- Validasi profil (saat keluar kolom & saat lanjut) ----
+  function cekProfil(p = profil) {
+    const e = {};
+    if (!p.nama_umkm.trim()) e.nama_umkm = 'Tulis nama usaha Anda, mis. "Keripik Bu Sari".';
+    if (p.tahun_masuk) {
+      const t = Number(p.tahun_masuk);
+      if (!Number.isInteger(t) || t < 1990 || t > tahunIni) e.tahun_masuk = `Tulis tahun 4 angka antara 1990 dan ${tahunIni}, mis. 2023.`;
+    }
+    const hp = String(p.no_hp || '').replace(/[\s-]/g, '');
+    if (hp && !/^(\+62|62|0)8\d{7,12}$/.test(hp)) e.no_hp = 'Nomor HP diawali 08 atau +62, 10–13 angka. Contoh: 0812 3456 7890.';
+    return e;
+  }
+  function blurProfil(key) {
+    const e = cekProfil();
+    setErrors((prev) => ({ ...prev, [key]: e[key] }));
+  }
+  function ubahProfil(key, value) {
+    const baru = { ...profil, [key]: value };
+    setProfil(baru);
+    // Saat mengetik hanya menghapus galat yang sudah tampil, tidak menambah galat baru.
+    if (errors[key] && !cekProfil(baru)[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
+  }
+  function lanjutDariProfil() {
+    const e = cekProfil();
+    setErrors(e);
+    const pertama = ['nama_umkm', 'no_hp', 'tahun_masuk'].find((k) => e[k]);
+    if (pertama) {
+      document.getElementById(`pf-${pertama}`)?.focus();
+      return;
+    }
+    keLangkah(2);
+  }
+
   function toggleLegalitas(opsi) {
-    setLegalitasChips((prev) => prev.includes(opsi) ? prev.filter((o) => o !== opsi) : [...prev, opsi]);
+    setLegalitasChips((prev) => {
+      if (opsi === 'Belum ada') return prev.includes(opsi) ? [] : ['Belum ada'];
+      const tanpaBelum = prev.filter((o) => o !== 'Belum ada');
+      return tanpaBelum.includes(opsi) ? tanpaBelum.filter((o) => o !== opsi) : [...tanpaBelum, opsi];
+    });
   }
   function updateProduk(i, field, value) {
     setProdukList((prev) => prev.map((p, idx) => idx === i ? { ...p, [field]: value } : p));
@@ -101,26 +209,27 @@ export default function UmkmForm({ mode, existingData }) {
   function updateKemasan(i, field, value) {
     setKemasanList((prev) => prev.map((p, idx) => idx === i ? { ...p, [field]: value } : p));
   }
+  function updatePelatihan(i, value) {
+    setPelatihanList((prev) => prev.map((p, idx) => idx === i ? value : p));
+  }
 
-  async function submitSemua() {
+  const omzetAngka = parseRupiah(omzetInput);
+  const profitAngka = parseRupiah(profitInput);
+  const omzetKecil = omzetAngka > 0 && omzetAngka < 1000;
+
+  async function submitSemua({ lewatiOmzet = false } = {}) {
+    if (loading) return;
     if (honeypot) {
       // Kemungkinan besar bot — hentikan diam-diam tanpa kasih tahu detail deteksinya.
       setSelesai(true);
       return;
     }
-    if (isUpdate && !omzetDilewati && omzetInput && parseFloat(omzetInput) > 0 && parseFloat(omzetInput) < 1000) {
-      const dugaan = (parseFloat(omzetInput) * 1000000).toLocaleString('id-ID');
-      const lanjut = window.confirm(
-        `Omzet yang diisi (${omzetInput}) kelihatan kecil sekali.\n\nApakah maksudnya Rp${dugaan} (${omzetInput} juta)?\n\nKalau ya, klik OK lalu ubah isian jadi angka penuh dulu (mis. ${Math.round(parseFloat(omzetInput) * 1000000)}). Kalau memang benar segitu, klik Cancel untuk tetap simpan apa adanya.`
-      );
-      if (lanjut) return;
-    }
+    const kirimOmzet = isUpdate && !lewatiOmzet && (omzetInput || profitInput);
     setLoading(true);
     setError('');
     try {
       // Semua penulisan data (profil, legalitas, produk, kemasan, omzet, pendaftaran baru)
-      // sekarang lewat satu fungsi database (RPC) yang memvalidasi akses_token di server,
-      // bukan menulis langsung ke tabel dari client seperti sebelumnya.
+      // lewat satu fungsi database (RPC) yang memvalidasi akses_token di server.
       const { data: hasil, error: rpcErr } = await supabase.rpc('submit_umkm_mandiri', {
         p_id_umkm: existingData?.umkm?.id_umkm || null,
         p_token: existingData?.umkm?.akses_token || null,
@@ -130,8 +239,11 @@ export default function UmkmForm({ mode, existingData }) {
         p_produk: produkList,
         p_kemasan: kemasanList,
         p_pelatihan: !isUpdate ? pelatihanList : null,
-        p_omzet: (isUpdate && !omzetDilewati && (omzetInput || profitInput))
-          ? { omzet: omzetInput, profit: profitInput }
+        p_omzet: kirimOmzet
+          ? {
+              omzet: Number.isFinite(omzetAngka) ? String(omzetAngka) : '',
+              profit: Number.isFinite(profitAngka) ? String(profitAngka) : '',
+            }
           : null,
       });
       if (rpcErr) throw rpcErr;
@@ -149,48 +261,82 @@ export default function UmkmForm({ mode, existingData }) {
 
       setSelesai(true);
       hapusDraft();
+      window.scrollTo({ top: 0 });
     } catch (e) {
-      setError('Gagal menyimpan data: ' + (e.message || 'error tidak diketahui'));
+      const offline = !e?.code;
+      setError(offline
+        ? 'Koneksi internet terputus atau lambat. Isian Anda tetap tersimpan di perangkat ini.'
+        : 'Server menolak data: ' + (e.message || 'alasan tidak diketahui') + '. Isian Anda tetap tersimpan di perangkat ini.');
     }
     setLoading(false);
   }
 
+  async function salinLink() {
+    try {
+      await navigator.clipboard.writeText(hasilLink);
+      setTersalin(true);
+      setTimeout(() => setTersalin(false), 2500);
+    } catch (e) { /* clipboard tidak tersedia: link tetap bisa disalin manual */ }
+  }
+
+  // =================== Layar selesai ===================
   if (selesai) {
     return (
-      <div style={{ maxWidth: 480, margin: '40px auto', textAlign: 'center', padding: 24 }}>
-        <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
-        <h2>Data berhasil disimpan</h2>
-        <p style={{ color: 'var(--ink-soft)', marginTop: 8 }}>
-          Terima kasih, data UMKM <strong>{profil.nama_umkm}</strong> sudah {isUpdate ? 'diperbarui' : 'terdaftar'}.
+      <div className="pf-card pf-done" role="status">
+        <div className="pf-done-ico"><Icon name="centang" size={30} strokeWidth={2.4} /></div>
+        <h2 className="pf-card-title">{isUpdate ? 'Data berhasil diperbarui' : 'Pendaftaran berhasil'}</h2>
+        <p className="pf-card-sub" style={{ maxWidth: 420, margin: '8px auto 0' }}>
+          Terima kasih, data <strong>{profil.nama_umkm}</strong> sudah {isUpdate ? 'diperbarui' : 'terdaftar'}.
+          {isUpdate ? ' Kembali ke link ini setiap bulan untuk mencatat omzet.' : ' Simpan link pribadi di bawah ini.'}
         </p>
 
         {hasilLink && (
-          <div className="card" style={{ marginTop: 24, textAlign: 'left' }}>
-            <h4 style={{ fontSize: 14, marginBottom: 10 }}>🔗 Link Pribadi UMKM Ini</h4>
-            <p style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginBottom: 12 }}>
-              Simpan atau bagikan link/QR ini ke UMKM. Ini kunci permanen mereka untuk update data kapan saja — tidak bergantung nomor HP.
+          <div className="pf-link-card">
+            <div className="pf-section-title" style={{ marginBottom: 4 }}>Link pribadi UMKM ini</div>
+            <p className="pf-hint" style={{ marginTop: 0 }}>
+              Ini kunci permanen untuk memperbarui data kapan saja, tidak bergantung nomor HP. Simpan atau foto QR-nya.
             </p>
-            {qrDataUrl && <img src={qrDataUrl} alt="QR Code" style={{ width: '100%', maxWidth: 220, display: 'block', margin: '0 auto 12px' }} />}
-            <div style={{ background: 'var(--cream)', padding: '10px 12px', borderRadius: 8, fontSize: 11.5, wordBreak: 'break-all', fontFamily: 'JetBrains Mono, monospace' }}>
-              {hasilLink}
+            {qrDataUrl && <img src={qrDataUrl} alt={`QR code link pribadi ${profil.nama_umkm}`} className="pf-qr" />}
+            <div className="pf-link">{hasilLink}</div>
+            <div className="pf-link-actions">
+              <button type="button" className="pf-btn pf-btn-secondary" onClick={salinLink}>
+                <Icon name={tersalin ? 'centang' : 'salin'} size={17} /> {tersalin ? 'Link tersalin' : 'Salin link'}
+              </button>
+              {qrDataUrl && (
+                <a className="pf-btn pf-btn-secondary" href={qrDataUrl} download={`QR-${profil.nama_umkm || 'UMKM'}.png`}>
+                  <Icon name="unduh" size={17} /> Unduh QR
+                </a>
+              )}
             </div>
-            <button className="btn-secondary" style={{ width: '100%', marginTop: 10 }} onClick={() => navigator.clipboard.writeText(hasilLink)}>
-              📋 Salin Link
-            </button>
+            <span className="sr-only" aria-live="polite">{tersalin ? 'Link tersalin' : ''}</span>
           </div>
         )}
 
         {!isUpdate && (
-          <button className="btn-secondary" style={{ marginTop: 20 }} onClick={() => window.location.reload()}>
-            Daftarkan UMKM Lain
+          <button type="button" className="pf-btn pf-btn-secondary" style={{ marginTop: 20 }} onClick={() => window.location.reload()}>
+            <Icon name="tambah" size={17} /> Daftarkan UMKM lain
           </button>
         )}
       </div>
     );
   }
 
+  // =================== Formulir ===================
+  const tombolKembali = (n) => (
+    <button type="button" className="pf-btn pf-btn-secondary" onClick={() => keLangkah(n)}>
+      <Icon name="kembali" size={17} /> Kembali
+    </button>
+  );
+  const judul = (n, teks, sub) => (
+    <div className="pf-card-head">
+      <div className="pf-card-k">Langkah {n} dari {LANGKAH.length}</div>
+      <h2 className="pf-card-title" ref={judulRef} tabIndex={-1}>{teks}</h2>
+      {sub && <p className="pf-card-sub">{sub}</p>}
+    </div>
+  );
+
   return (
-    <div style={{ maxWidth: 520, margin: '0 auto', padding: '20px 20px 80px' }}>
+    <div>
       {/* Honeypot anti-bot — tidak terlihat manusia, bot form-filler biasanya tetap mengisi ini */}
       <input
         type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)}
@@ -199,169 +345,271 @@ export default function UmkmForm({ mode, existingData }) {
       />
 
       {draftDipulihkan && (
-        <div style={{ background: 'var(--gold-100)', color: '#6b4e10', padding: '10px 14px', borderRadius: 8, marginBottom: 16, fontSize: 12.5 }}>
-          📝 Draf isian sebelumnya dipulihkan otomatis dari perangkat ini.
+        <div className="pf-note info">
+          <Icon name="simpan" size={18} />
+          <div className="pf-note-body">Isian yang belum terkirim dari kunjungan sebelumnya sudah dipulihkan.</div>
+          <button type="button" className="pf-note-link" onClick={mulaiDariAwal}>Mulai dari awal</button>
         </div>
       )}
+
+      <ol className="pf-steps" aria-label="Langkah pengisian">
+        {LANGKAH.map((label, i) => {
+          const n = i + 1;
+          const kelas = n === step ? 'now' : n < step || n <= stepTerjauh ? 'done' : '';
+          const bisaKlik = n !== step && n <= stepTerjauh && !(n > 1 && Object.keys(cekProfil()).length);
+          return (
+            <li key={label} className={`pf-step ${kelas}`}>
+              <span className="pf-step-bar" />
+              <button
+                type="button" className="pf-step-btn" data-click={bisaKlik ? '1' : '0'}
+                onClick={() => bisaKlik && keLangkah(n)} disabled={!bisaKlik}
+                aria-current={n === step ? 'step' : undefined}
+              >
+                <span className="pf-step-n">{kelas === 'done' ? <Icon name="centang" size={11} strokeWidth={3} /> : n}</span>
+                <span className="pf-step-label">{label}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
 
       {error && (
-        <div style={{ background: '#f6deda', color: '#9c3b26', padding: '10px 14px', borderRadius: 8, marginBottom: 16, fontSize: 13 }}>
-          {error}
+        <div className="pf-note bad" role="alert">
+          <Icon name="peringatan" size={18} />
+          <div className="pf-note-body"><strong>Data belum tersimpan</strong>{error}</div>
+          <button type="button" className="pf-note-link" onClick={() => submitSemua()}>Coba lagi</button>
         </div>
       )}
 
-      <div style={{ marginBottom: 16 }}>
-        {isUpdate ? (
-          <span className="badge ok">🔄 Update Data — {existingData.umkm.id_umkm}</span>
-        ) : (
-          <span className="badge warn">🆕 UMKM Baru — isi data lengkap</span>
-        )}
-      </div>
-
-      <div style={{ display: 'flex', gap: 6, marginBottom: 20 }}>
-        {(isUpdate ? ['Profil', 'Legalitas', 'Produk', 'Kemasan', 'Omzet'] : ['Profil', 'Legalitas', 'Produk', 'Kemasan', 'Pelatihan']).map((label, i) => (
-          <div key={label} style={{ flex: 1, height: 4, borderRadius: 2, background: step >= i + 1 ? 'var(--gold-500)' : 'var(--line)' }} />
-        ))}
-      </div>
-
       {step === 1 && (
-        <div className="card">
-          <h3 style={{ marginBottom: 16, fontSize: 17 }}>1. Profil UMKM</h3>
-          <div className="field"><label>Nama UMKM</label><input value={profil.nama_umkm} onChange={(e) => setProfil({ ...profil, nama_umkm: e.target.value })} /></div>
-          <div className="field"><label>Nama Pemilik</label><input value={profil.nama_pemilik} onChange={(e) => setProfil({ ...profil, nama_pemilik: e.target.value })} /></div>
-          <div className="field">
-            <label>Nomor WhatsApp / HP {isUpdate && <span style={{ fontWeight: 400, color: 'var(--ink-soft)' }}>(boleh diperbarui)</span>}</label>
-            <input value={profil.no_hp} onChange={(e) => setProfil({ ...profil, no_hp: e.target.value })} placeholder="08xxxxxxxxxx" />
-            <div className="hint">Hanya untuk keperluan kontak — bukan lagi kunci pencarian data.</div>
+        <form className="pf-card" noValidate onSubmit={(e) => { e.preventDefault(); lanjutDariProfil(); }}>
+          {judul(1, 'Profil usaha', 'Hanya nama usaha yang wajib. Kolom lain boleh dilengkapi sekarang atau nanti lewat link pribadi.')}
+
+          <Field id="pf-nama_umkm" label="Nama usaha" required error={errors.nama_umkm}>
+            {(a) => <input {...a} className="pf-input" value={profil.nama_umkm} onChange={(e) => ubahProfil('nama_umkm', e.target.value)} onBlur={() => blurProfil('nama_umkm')} autoComplete="organization" placeholder="mis. Keripik Bu Sari" />}
+          </Field>
+          <div className="pf-grid">
+            <Field id="pf-nama_pemilik" label="Nama pemilik" optional>
+              {(a) => <input {...a} className="pf-input" value={profil.nama_pemilik} onChange={(e) => ubahProfil('nama_pemilik', e.target.value)} autoComplete="name" />}
+            </Field>
+            <Field id="pf-no_hp" label="Nomor WhatsApp" optional error={errors.no_hp} hint="Hanya untuk dihubungi Fasilitator.">
+              {(a) => <input {...a} className="pf-input" type="tel" inputMode="tel" autoComplete="tel" value={profil.no_hp} onChange={(e) => ubahProfil('no_hp', e.target.value)} onBlur={() => blurProfil('no_hp')} placeholder="0812 3456 7890" />}
+            </Field>
           </div>
-          <div className="field"><label>Daerah</label><input value={profil.daerah} onChange={(e) => setProfil({ ...profil, daerah: e.target.value })} /></div>
-          <div className="field"><label>Wilayah</label><input value={profil.wilayah} onChange={(e) => setProfil({ ...profil, wilayah: e.target.value })} /></div>
-          <div className="field"><label>Tahun Bergabung</label><input type="number" value={profil.tahun_masuk} onChange={(e) => setProfil({ ...profil, tahun_masuk: e.target.value })} /></div>
-          <div className="field">
-            <label>Bidang Usaha</label>
-            <select value={profil.bidang_usaha} onChange={(e) => setProfil({ ...profil, bidang_usaha: e.target.value })}>
-              <option value="">Pilih bidang usaha</option>
-              {BIDANG_OPSI.map((b) => <option key={b} value={b}>{b}</option>)}
-            </select>
+
+          <div className="pf-section">
+            <div className="pf-section-title">Lokasi & usaha</div>
+            <div className="pf-grid">
+              <Field id="pf-daerah" label="Daerah" optional hint="Kelurahan atau desa">
+                {(a) => <input {...a} className="pf-input" value={profil.daerah} onChange={(e) => ubahProfil('daerah', e.target.value)} />}
+              </Field>
+              <Field id="pf-wilayah" label="Wilayah" optional hint="Kecamatan">
+                {(a) => <input {...a} className="pf-input" value={profil.wilayah} onChange={(e) => ubahProfil('wilayah', e.target.value)} />}
+              </Field>
+              <Field id="pf-bidang_usaha" label="Bidang usaha" optional>
+                {(a) => (
+                  <select {...a} className="pf-input" value={profil.bidang_usaha} onChange={(e) => ubahProfil('bidang_usaha', e.target.value)}>
+                    <option value="">Pilih bidang usaha</option>
+                    {BIDANG_OPSI.map((b) => <option key={b} value={b}>{b}</option>)}
+                  </select>
+                )}
+              </Field>
+              <Field id="pf-tahun_masuk" label="Tahun bergabung" optional error={errors.tahun_masuk}>
+                {(a) => <input {...a} className="pf-input" inputMode="numeric" maxLength={4} value={profil.tahun_masuk} onChange={(e) => ubahProfil('tahun_masuk', e.target.value.replace(/\D/g, ''))} onBlur={() => blurProfil('tahun_masuk')} placeholder={String(tahunIni)} />}
+              </Field>
+            </div>
+            <Field id="pf-spesialisasi" label="Spesialisasi" optional>
+              {(a) => <input {...a} className="pf-input" value={profil.spesialisasi} onChange={(e) => ubahProfil('spesialisasi', e.target.value)} placeholder="mis. Olahan ikan laut" />}
+            </Field>
+            <Field id="pf-produk_unggulan" label="Produk unggulan" optional>
+              {(a) => <input {...a} className="pf-input" value={profil.produk_unggulan} onChange={(e) => ubahProfil('produk_unggulan', e.target.value)} placeholder="mis. Amplang ikan tenggiri" />}
+            </Field>
           </div>
-          <div className="field"><label>Spesialisasi</label><input value={profil.spesialisasi} onChange={(e) => setProfil({ ...profil, spesialisasi: e.target.value })} /></div>
-          <div className="field"><label>Produk Unggulan</label><input value={profil.produk_unggulan} onChange={(e) => setProfil({ ...profil, produk_unggulan: e.target.value })} /></div>
-          <button className="btn-primary" style={{ width: '100%' }} onClick={() => setStep(2)} disabled={!profil.nama_umkm}>Lanjut ke Legalitas</button>
-        </div>
+
+          <div className="pf-actions">
+            <button type="submit" className="pf-btn pf-btn-primary">Lanjut ke legalitas</button>
+          </div>
+        </form>
       )}
 
       {step === 2 && (
-        <div className="card">
-          <h3 style={{ marginBottom: 16, fontSize: 17 }}>2. Legalitas</h3>
-          <div className="field">
-            <label>Jenis Legalitas yang dimiliki</label>
-            <div className="chip-row">
+        <div className="pf-card">
+          {judul(2, 'Legalitas', 'Pilih semua izin yang sudah dimiliki. Lewati jika belum ada.')}
+          <fieldset style={{ border: 0, padding: 0, margin: '0 0 18px' }}>
+            <legend className="pf-label">Izin yang dimiliki</legend>
+            <div className="pf-chips">
               {LEGALITAS_OPSI.map((opsi) => (
-                <span key={opsi} className={`chip ${legalitasChips.includes(opsi) ? 'on' : ''}`} onClick={() => toggleLegalitas(opsi)} style={{ cursor: 'pointer' }}>{opsi}</span>
+                <button
+                  key={opsi} type="button" className="pf-chip" aria-pressed={legalitasChips.includes(opsi)}
+                  onClick={() => toggleLegalitas(opsi)}
+                >
+                  <Icon name="centang" size={15} strokeWidth={2.6} /> {opsi}
+                </button>
               ))}
             </div>
-          </div>
-          <div className="field">
-            <label>Catatan Legalitas (opsional)</label>
-            <input value={catatanLegalitas} onChange={(e) => setCatatanLegalitas(e.target.value)} placeholder="mis. PIRT sedang proses perpanjangan" />
-          </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn-secondary" onClick={() => setStep(1)}>Kembali</button>
-            <button className="btn-primary" style={{ flex: 1 }} onClick={() => setStep(3)}>Lanjut ke Produk</button>
+          </fieldset>
+          <Field id="pf-catatan" label="Catatan legalitas" optional>
+            {(a) => <input {...a} className="pf-input" value={catatanLegalitas} onChange={(e) => setCatatanLegalitas(e.target.value)} placeholder="mis. PIRT sedang proses perpanjangan" />}
+          </Field>
+          <div className="pf-actions">
+            {tombolKembali(1)}
+            <button type="button" className="pf-btn pf-btn-primary" onClick={() => keLangkah(3)}>Lanjut ke produk</button>
           </div>
         </div>
       )}
 
       {step === 3 && (
-        <div className="card">
-          <h3 style={{ marginBottom: 16, fontSize: 17 }}>3. Produk</h3>
+        <div className="pf-card">
+          {judul(3, 'Produk', 'Tulis produk yang dijual. Tambahkan sebanyak yang perlu.')}
           {produkList.map((p, i) => (
-            <div key={i} style={{ borderBottom: i < produkList.length - 1 ? '1px solid var(--line)' : 'none', paddingBottom: 12, marginBottom: 12 }}>
-              <div className="field"><label>Nama Produk</label><input value={p.nama_produk} onChange={(e) => updateProduk(i, 'nama_produk', e.target.value)} /></div>
-              <div className="field"><label>Kategori</label><input value={p.kategori} onChange={(e) => updateProduk(i, 'kategori', e.target.value)} /></div>
-              <div className="field"><label>Varian</label><input value={p.varian} onChange={(e) => updateProduk(i, 'varian', e.target.value)} /></div>
+            <div key={i} className="pf-item">
+              <div className="pf-item-head">
+                <span className="pf-item-title">Produk {i + 1}</span>
+                {produkList.length > 1 && (
+                  <button type="button" className="pf-item-del" onClick={() => setProdukList(produkList.filter((_, idx) => idx !== i))} aria-label={`Hapus produk ${i + 1}`}>
+                    <Icon name="hapus" size={15} /> Hapus
+                  </button>
+                )}
+              </div>
+              <Field id={`pf-produk-${i}`} label="Nama produk">
+                {(a) => <input {...a} className="pf-input" value={p.nama_produk || ''} onChange={(e) => updateProduk(i, 'nama_produk', e.target.value)} placeholder="mis. Amplang ikan" />}
+              </Field>
+              <div className="pf-grid">
+                <Field id={`pf-kategori-${i}`} label="Kategori" optional>
+                  {(a) => <input {...a} className="pf-input" value={p.kategori || ''} onChange={(e) => updateProduk(i, 'kategori', e.target.value)} placeholder="mis. Makanan ringan" />}
+                </Field>
+                <Field id={`pf-varian-${i}`} label="Varian" optional>
+                  {(a) => <input {...a} className="pf-input" value={p.varian || ''} onChange={(e) => updateProduk(i, 'varian', e.target.value)} placeholder="mis. Original, pedas" />}
+                </Field>
+              </div>
             </div>
           ))}
-          <button className="btn-ghost" onClick={() => setProdukList([...produkList, { nama_produk: '', kategori: '', varian: '' }])}>+ Tambah produk lain</button>
-          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-            <button className="btn-secondary" onClick={() => setStep(2)}>Kembali</button>
-            <button className="btn-primary" style={{ flex: 1 }} onClick={() => setStep(4)}>Lanjut ke Kemasan</button>
+          <button type="button" className="pf-add" onClick={() => setProdukList([...produkList, { nama_produk: '', kategori: '', varian: '' }])}>
+            <Icon name="tambah" size={17} /> Tambah produk
+          </button>
+          <div className="pf-actions">
+            {tombolKembali(2)}
+            <button type="button" className="pf-btn pf-btn-primary" onClick={() => keLangkah(4)}>Lanjut ke kemasan</button>
           </div>
         </div>
       )}
 
       {step === 4 && (
-        <div className="card">
-          <h3 style={{ marginBottom: 16, fontSize: 17 }}>4. Kemasan</h3>
+        <div className="pf-card">
+          {judul(4, 'Kemasan', 'Jenis dan ukuran kemasan yang dipakai.')}
           {kemasanList.map((k, i) => (
-            <div key={i} style={{ borderBottom: i < kemasanList.length - 1 ? '1px solid var(--line)' : 'none', paddingBottom: 12, marginBottom: 12 }}>
-              <div className="field"><label>Jenis Kemasan</label><input value={k.jenis_kemasan} onChange={(e) => updateKemasan(i, 'jenis_kemasan', e.target.value)} /></div>
-              <div className="field"><label>Ukuran</label><input value={k.ukuran} onChange={(e) => updateKemasan(i, 'ukuran', e.target.value)} /></div>
+            <div key={i} className="pf-item">
+              <div className="pf-item-head">
+                <span className="pf-item-title">Kemasan {i + 1}</span>
+                {kemasanList.length > 1 && (
+                  <button type="button" className="pf-item-del" onClick={() => setKemasanList(kemasanList.filter((_, idx) => idx !== i))} aria-label={`Hapus kemasan ${i + 1}`}>
+                    <Icon name="hapus" size={15} /> Hapus
+                  </button>
+                )}
+              </div>
+              <div className="pf-grid">
+                <Field id={`pf-kemasan-${i}`} label="Jenis kemasan">
+                  {(a) => <input {...a} className="pf-input" value={k.jenis_kemasan || ''} onChange={(e) => updateKemasan(i, 'jenis_kemasan', e.target.value)} placeholder="mis. Standing pouch" />}
+                </Field>
+                <Field id={`pf-ukuran-${i}`} label="Ukuran" optional>
+                  {(a) => <input {...a} className="pf-input" value={k.ukuran || ''} onChange={(e) => updateKemasan(i, 'ukuran', e.target.value)} placeholder="mis. 250 gram" />}
+                </Field>
+              </div>
             </div>
           ))}
-          <button className="btn-ghost" onClick={() => setKemasanList([...kemasanList, { jenis_kemasan: '', ukuran: '' }])}>+ Tambah kemasan lain</button>
-          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-            <button className="btn-secondary" onClick={() => setStep(3)}>Kembali</button>
-            <button className="btn-primary" style={{ flex: 1 }} onClick={() => setStep(5)} disabled={loading}>
-              {isUpdate ? 'Lanjut ke Omzet' : 'Lanjut ke Program Pelatihan'}
+          <button type="button" className="pf-add" onClick={() => setKemasanList([...kemasanList, { jenis_kemasan: '', ukuran: '' }])}>
+            <Icon name="tambah" size={17} /> Tambah kemasan
+          </button>
+          <div className="pf-actions">
+            {tombolKembali(3)}
+            <button type="button" className="pf-btn pf-btn-primary" onClick={() => keLangkah(5)}>
+              {isUpdate ? 'Lanjut ke omzet' : 'Lanjut ke pelatihan'}
             </button>
           </div>
         </div>
       )}
+
       {step === 5 && !isUpdate && (
-        <div className="card">
-          <h3 style={{ marginBottom: 8, fontSize: 17 }}>5. Program Pelatihan</h3>
-          <p style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 16 }}>
-            Program pelatihan apa yang pernah/sedang diikuti UMKM ini? Boleh dikosongkan kalau belum ada.
-          </p>
+        <div className="pf-card">
+          {judul(5, 'Program pelatihan', 'Pelatihan yang pernah atau sedang diikuti. Kosongkan jika belum ada.')}
           {pelatihanList.map((nama, i) => (
-            <div key={i} className="field">
-              <label>Nama Pelatihan {i + 1}</label>
-              <input value={nama} onChange={(e) => updatePelatihan(i, e.target.value)} placeholder="mis. Pelatihan Higiene & Sertifikasi PIRT" />
+            <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+              <div style={{ flex: 1 }}>
+                <Field id={`pf-pelatihan-${i}`} label={`Nama pelatihan ${i + 1}`} optional>
+                  {(a) => <input {...a} className="pf-input" value={nama} onChange={(e) => updatePelatihan(i, e.target.value)} placeholder="mis. Higiene & sertifikasi PIRT" />}
+                </Field>
+              </div>
+              {pelatihanList.length > 1 && (
+                <button type="button" className="pf-item-del" style={{ marginTop: 34 }} onClick={() => setPelatihanList(pelatihanList.filter((_, idx) => idx !== i))} aria-label={`Hapus pelatihan ${i + 1}`}>
+                  <Icon name="hapus" size={16} />
+                </button>
+              )}
             </div>
           ))}
-          <button className="btn-ghost" onClick={() => setPelatihanList([...pelatihanList, ''])}>+ Tambah pelatihan lain</button>
-          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-            <button className="btn-secondary" onClick={() => setStep(4)}>Kembali</button>
-            <button className="btn-primary" style={{ flex: 1 }} onClick={submitSemua} disabled={loading}>
-              {loading ? 'Menyimpan...' : 'Simpan & Selesai'}
+          <button type="button" className="pf-add" onClick={() => setPelatihanList([...pelatihanList, ''])}>
+            <Icon name="tambah" size={17} /> Tambah pelatihan
+          </button>
+          <div className="pf-actions">
+            {tombolKembali(4)}
+            <button type="button" className="pf-btn pf-btn-primary" onClick={() => submitSemua()} disabled={loading} aria-busy={loading}>
+              {loading ? <><span className="pf-spin" /> Mengirim…</> : 'Kirim pendaftaran'}
             </button>
           </div>
         </div>
       )}
 
       {step === 5 && isUpdate && (
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <h3 style={{ fontSize: 17 }}>5. Omzet {bulanNama[bulanIni - 1]} {tahunIni}</h3>
+        <div className="pf-card">
+          {judul(5, `Omzet ${BULAN[bulanIni - 1]} ${tahunIni}`, 'Catat pendapatan kotor bulan ini. Lewati jika belum ada angkanya.')}
+          <div className="pf-grid">
+            <Field id="pf-omzet" label="Omzet (Rp)" optional hint={!omzetKecil && !(omzetAngka >= 1000) ? 'Tulis angka penuh, mis. 12000000 untuk 12 juta.' : undefined}>
+              {(a) => <input {...a} className="pf-input" inputMode="decimal" value={omzetInput} onChange={(e) => setOmzetInput(e.target.value)} placeholder="12000000" />}
+            </Field>
+            <Field id="pf-profit" label="Keuntungan (Rp)" optional>
+              {(a) => <input {...a} className="pf-input" inputMode="decimal" value={profitInput} onChange={(e) => setProfitInput(e.target.value)} placeholder="7200000" />}
+            </Field>
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <div className="field" style={{ flex: 1 }}>
-              <label>Omzet (Rp)</label>
-              <input type="number" value={omzetInput} onChange={(e) => setOmzetInput(e.target.value)} placeholder="cth. 12000000" />
-              <div className="hint">Tulis angka penuh, bukan singkatan juta. Contoh: 12 juta rupiah ditulis <strong>12000000</strong>, bukan 12.5.</div>
-            </div>
-          </div>
-          <div className="field"><label>Profit (Rp) — opsional</label><input type="number" value={profitInput} onChange={(e) => setProfitInput(e.target.value)} placeholder="cth. 7200000" /></div>
-
-          {riwayatOmzet.length > 0 && (
-            <div style={{ marginTop: 16 }}>
-              <h4 style={{ fontSize: 12.5, color: 'var(--teal-900)', marginBottom: 8 }}>Riwayat omzet tercatat</h4>
-              {riwayatOmzet.map((r, i) => (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, padding: '6px 0', borderBottom: '1px solid var(--line)', color: 'var(--ink-soft)' }}>
-                  <span>{bulanNama[r.bulan - 1]} {r.tahun}</span>
-                  <span>{r.omzet != null ? `Rp ${Number(r.omzet).toLocaleString('id-ID')}` : '-'}</span>
-                </div>
-              ))}
+          {omzetAngka >= 1000 && <div className="pf-money" style={{ marginTop: -10, marginBottom: 14 }}>Omzet tercatat: {rupiah(omzetAngka)}</div>}
+          {omzetKecil && (
+            <div className="pf-warn" role="status" style={{ marginTop: -8, marginBottom: 14 }}>
+              <Icon name="peringatan" size={17} />
+              <div>
+                {omzetInput} rupiah kelihatan kecil sekali. Maksudnya {rupiah(omzetAngka * 1e6)}?{' '}
+                <button type="button" onClick={() => setOmzetInput(String(Math.round(omzetAngka * 1e6)))}>Ubah jadi {rupiah(omzetAngka * 1e6)}</button>
+                <div style={{ marginTop: 2, opacity: 0.85 }}>Jika memang benar, data tetap bisa disimpan.</div>
+              </div>
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
-            <button className="btn-secondary" onClick={() => { setOmzetDilewati(true); submitSemua(); }} disabled={loading}>Lewati</button>
-            <button className="btn-primary" style={{ flex: 1 }} onClick={submitSemua} disabled={loading}>
-              {loading ? 'Menyimpan...' : 'Simpan & Selesai'}
+          {riwayatOmzet.length > 0 && (
+            <div className="pf-section" style={{ marginTop: 4 }}>
+              <div className="pf-section-title">Riwayat omzet tercatat</div>
+              <div className="pf-history">
+                {riwayatOmzet.map((r, i) => (
+                  <div key={i} className="pf-history-row">
+                    <span>{BULAN[r.bulan - 1]} {r.tahun}</span>
+                    <span>{r.omzet != null ? rupiah(Number(r.omzet)) : '–'}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="pf-actions">
+            {tombolKembali(4)}
+            <button type="button" className="pf-btn pf-btn-primary" onClick={() => submitSemua()} disabled={loading} aria-busy={loading}>
+              {loading ? <><span className="pf-spin" /> Menyimpan…</> : 'Simpan perubahan'}
             </button>
           </div>
+          <button type="button" className="pf-btn pf-btn-secondary" style={{ width: '100%', marginTop: 10, fontWeight: 600 }} onClick={() => submitSemua({ lewatiOmzet: true })} disabled={loading}>
+            Simpan tanpa omzet
+          </button>
+        </div>
+      )}
+
+      {draftTersimpan && (
+        <div className="pf-saved" aria-live="polite">
+          <Icon name="centang" size={14} strokeWidth={2.4} /> Draf tersimpan otomatis di perangkat ini
         </div>
       )}
     </div>
