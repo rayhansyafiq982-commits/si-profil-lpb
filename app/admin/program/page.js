@@ -205,7 +205,7 @@ export default function ProgramManagement() {
         <div className="card" style={{ marginBottom: 20 }}>
           <h4 style={{ fontSize: 15, marginBottom: 4 }}>Daftar {rencanaTahunIni.length} Program {tahunPilih}</h4>
           <p style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 12 }}>Mengikuti AP &amp; Budget LPB {tahunPilih}. Angka di kanan: UMKM peserta tercatat / target.</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 14 }}>
             {KATEGORI_PROGRAM.concat(['Lainnya']).map((kat) => {
               const items = rencanaTahunIni.filter((r) => r.kategori === kat);
               if (items.length === 0) return null;
@@ -250,7 +250,7 @@ export default function ProgramManagement() {
         <div className="card" style={{ marginBottom: 20 }}>
           <h4 style={{ fontSize: 15, marginBottom: 4 }}>Program direncanakan — belum terlaksana</h4>
           <p style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 12 }}>Checklist program yang sudah direncanakan tapi belum ada pesertanya. Klik "Tandai Terlaksana" begitu program benar-benar berjalan, lalu pilih UMKM yang ikut.</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 8 }}>
             {KATEGORI_PROGRAM.concat(['Lainnya']).map((kat) => {
               const items = rencanaTahunIni.filter((r) => r.kategori === kat && r.status === 'Belum Terlaksana');
               if (items.length === 0) return null;
@@ -273,7 +273,7 @@ export default function ProgramManagement() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 14 }}>
         {KATEGORI_PROGRAM.map((kat) => (
           <div key={kat} className="card">
             <h4 style={{ fontSize: 15, marginBottom: 12 }}>{kat}</h4>
@@ -310,7 +310,7 @@ export default function ProgramManagement() {
           <div className="card" style={{ maxWidth: 560, width: '100%', maxHeight: '85vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
             <h3 style={{ fontSize: 17, marginBottom: 16 }}>{rencanaAktif ? (rencanaAktif.status === 'Sedang Berjalan' ? 'Catat peserta program berjalan' : 'Tandai program terlaksana') : 'Catat program baru'}</h3>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10, marginBottom: 12 }}>
               <div className="field" style={{ margin: 0 }}>
                 <label>Kategori</label>
                 <select value={formKategori} onChange={(e) => setFormKategori(e.target.value)}>
@@ -331,7 +331,7 @@ export default function ProgramManagement() {
 
             <div className="field">
               <label>Pilih UMKM yang ikut ({dipilih.size} dipilih)</label>
-              <input value={cariUmkm} onChange={(e) => setCariUmkm(e.target.value)} placeholder="🔍 Cari nama / ID / wilayah..." style={{ marginBottom: 8 }} />
+              <input value={cariUmkm} onChange={(e) => setCariUmkm(e.target.value)} placeholder="Cari nama, ID atau wilayah" aria-label="Cari UMKM peserta" style={{ marginBottom: 8 }} />
               <div style={{ maxHeight: 220, overflowY: 'auto', border: '1.4px solid var(--line)', borderRadius: 8, padding: 8 }}>
                 {umkmTersaring.length === 0 ? (
                   <div style={{ fontSize: 12, color: 'var(--ink-soft)', padding: 8 }}>Tidak ada UMKM cocok.</div>

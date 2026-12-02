@@ -244,8 +244,8 @@ export default function AdminDashboard() {
           Filter {activeFilterCount > 0 && <span className="filter-badge">{activeFilterCount}</span>}
         </button>
         <div className="view-toggle">
-          <button className={viewMode === 'table' ? 'active' : ''} onClick={() => setViewMode('table')} title="Tampilan Tabel">☰</button>
-          <button className={viewMode === 'card' ? 'active' : ''} onClick={() => setViewMode('card')} title="Tampilan Kartu">▦</button>
+          <button className={viewMode === 'table' ? 'active' : ''} onClick={() => setViewMode('table')} title="Tampilan tabel" aria-label="Tampilan tabel" aria-pressed={viewMode === 'table'}><Icon name="daftar" size={17} /></button>
+          <button className={viewMode === 'card' ? 'active' : ''} onClick={() => setViewMode('card')} title="Tampilan kartu" aria-label="Tampilan kartu" aria-pressed={viewMode === 'card'}><Icon name="kotak" size={17} /></button>
         </div>
       </div>
 
@@ -307,17 +307,17 @@ export default function AdminDashboard() {
           <div className="filter-toggles">
             <label className="chip-toggle">
               <input type="checkbox" checked={filterPerhatian} onChange={(e) => setFilterPerhatian(e.target.checked)} />
-              ⚠ Perlu perhatian saja
+              <Icon name="peringatan" size={15} /> Perlu perhatian saja
             </label>
             <label className="chip-toggle">
               <input type="checkbox" checked={filterLinkBelum} onChange={(e) => setFilterLinkBelum(e.target.checked)} />
-              🔗 Link belum dibagikan
+              <Icon name="tautan" size={15} /> Link belum dibagikan
             </label>
             <label className="chip-toggle">
               <input type="checkbox" checked={!sembunyikanTidakAktif} onChange={(e) => setSembunyikanTidakAktif(!e.target.checked)} />
               Tampilkan yang tidak aktif
             </label>
-            {activeFilterCount > 0 && <button className="btn-ghost" onClick={clearFilters}>✕ Hapus semua filter</button>}
+            {activeFilterCount > 0 && <button className="btn-ghost" onClick={clearFilters}><Icon name="silang" size={15} /> Hapus semua filter</button>}
           </div>
         </div>
       )}
@@ -343,8 +343,8 @@ export default function AdminDashboard() {
               const perhatian = alasan.length > 0;
               return (
                 <Link key={u.id_umkm} href={`/admin/umkm/${u.id_umkm}`} className="grid-row grid-body" style={{ background: perhatian ? '#fdf3ef' : undefined }}>
-                  <div className="id-mono">{u.id_umkm} {u.link_dibagikan_tanggal ? <span title="Link sudah dibagikan">🔗</span> : <span title="Link belum dibagikan" style={{ opacity: 0.3 }}>🔗</span>}</div>
-                  <div>{u.nama_umkm}{alasan.map((a) => <span key={a} className="badge" style={{ background: '#f6deda', color: '#9c3b26', marginLeft: 4, fontSize: 9 }}>⚠ {a}</span>)}</div>
+                  <div className="id-mono">{u.id_umkm} {u.link_dibagikan_tanggal ? <span title="Link sudah dibagikan" aria-label="Link sudah dibagikan"><Icon name="tautan" size={13} style={{ verticalAlign: -2 }} /></span> : <span title="Link belum dibagikan" aria-label="Link belum dibagikan" style={{ opacity: 0.3 }}><Icon name="tautan" size={13} style={{ verticalAlign: -2 }} /></span>}</div>
+                  <div>{u.nama_umkm}{alasan.map((a) => <span key={a} className="badge" style={{ background: '#f6deda', color: '#9c3b26', marginLeft: 4, fontSize: 9 }}>{a}</span>)}</div>
                   <div>{u.wilayah || '-'}</div>
                   <div>{kelas.PAMA ? <span className="badge ok">{kelas.PAMA}</span> : '-'}</div>
                   <div>{kelas.YDBA ? <span className="badge ok">{kelas.YDBA}</span> : '-'}</div>
@@ -382,11 +382,11 @@ export default function AdminDashboard() {
                   {legalitas.length > 0 ? legalitas.slice(0, 3).map((l) => <span key={l} className="chip on" style={{ fontSize: 10.5, padding: '3px 8px' }}>{l}</span>) : <span className="badge bad">Belum ada legalitas</span>}
                 </div>
                 <div className="umkm-card-footer">
-                  <span>{u.link_dibagikan_tanggal ? '🔗 Link terkirim' : '⚠ Link belum'}</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name={u.link_dibagikan_tanggal ? 'tautan' : 'peringatan'} size={13} />{u.link_dibagikan_tanggal ? 'Link terkirim' : 'Link belum'}</span>
                   <span>{programCountMap[u.id_umkm] || 0} program</span>
                 </div>
                 {alasan.length > 0 && (
-                  <div className="umkm-card-warn">{alasan.map((a) => <span key={a} className="badge" style={{ background: '#f6deda', color: '#9c3b26' }}>⚠ {a}</span>)}</div>
+                  <div className="umkm-card-warn">{alasan.map((a) => <span key={a} className="badge" style={{ background: '#f6deda', color: '#9c3b26' }}>{a}</span>)}</div>
                 )}
               </Link>
             );
@@ -398,7 +398,7 @@ export default function AdminDashboard() {
       <div className="no-print list-footer">
         <span>Menampilkan {visible.length} dari {filtered.length} UMKM (total {umkmList.length})</span>
         {visibleCount < filtered.length && (
-          <button className="btn-secondary" onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}>Tampilkan lebih banyak ↓</button>
+          <button className="btn-secondary" onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}>Tampilkan lebih banyak <Icon name="bawah" size={16} /></button>
         )}
       </div>
     </div>

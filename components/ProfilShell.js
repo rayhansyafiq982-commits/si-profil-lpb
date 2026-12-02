@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Icon from './Icon';
+import MitraLogos from './MitraLogos';
 import '../app/profil-form.css';
 
 // Kerangka halaman publik untuk formulir profil UMKM (Daftar & Link Pribadi):
@@ -24,6 +25,10 @@ export default function ProfilShell({ children, backHref = '/', backLabel = 'Ber
         </div>
       </header>
       <main className="pf-main">{children}</main>
+      <footer className="pf-foot">
+        <MitraLogos kecil />
+        <p>© 2026 LPB Pama Bessai Berinta · Bontang, Kalimantan Timur</p>
+      </footer>
     </div>
   );
 }

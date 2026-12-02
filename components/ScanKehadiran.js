@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { supabase, catatLog, KATEGORI_PROGRAM } from '../lib/supabase';
+import Icon from './Icon';
 
 export default function ScanKehadiran({ umkmList, daftarProgram, onSelesai }) {
   const [mode, setMode] = useState('setup'); // 'setup' | 'scanning'
@@ -84,7 +85,7 @@ export default function ScanKehadiran({ umkmList, daftarProgram, onSelesai }) {
     });
     catatLog(idUmkm, 'Catat Kehadiran (Scan)', `${kategori}: ${namaProgram.trim()}`);
     setTercatat((prev) => [{ id_umkm: idUmkm, nama_umkm: nama, waktu: new Date() }, ...prev]);
-    setPesan({ tipe: 'ok', teks: `${nama} berhasil dicatat ✅` });
+    setPesan({ tipe: 'ok', teks: `${nama} berhasil dicatat` });
     if (navigator.vibrate) navigator.vibrate(80);
   }
 
@@ -113,7 +114,7 @@ export default function ScanKehadiran({ umkmList, daftarProgram, onSelesai }) {
       <div className="card" style={{ maxWidth: 480, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
         {mode === 'setup' ? (
           <>
-            <h3 style={{ fontSize: 17, marginBottom: 6 }}>📷 Scan Kehadiran Program</h3>
+            <h3 style={{ fontSize: 17, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="kamera" size={18} /> Scan kehadiran program</h3>
             <p style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 16 }}>Isi info sesi dulu, lalu scan QR/link pribadi tiap UMKM yang hadir — otomatis tercatat tanpa perlu cari nama satu-satu.</p>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
               <div className="field" style={{ margin: 0 }}>
@@ -140,7 +141,7 @@ export default function ScanKehadiran({ umkmList, daftarProgram, onSelesai }) {
                 {(daftarProgram || []).filter((p) => p.kategori === kategori).map((p) => (
                   <option key={p.nama} value={p.nama}>{p.nama}{p.status ? ` (${p.status})` : ''}</option>
                 ))}
-                <option value="__lainnya__">✏️ Lainnya — ketik manual</option>
+                <option value="__lainnya__">Lainnya, ketik manual</option>
               </select>
               {namaProgramPilihan === '__lainnya__' && (
                 <input value={namaProgram} onChange={(e) => setNamaProgram(e.target.value)} placeholder="Ketik nama program baru" style={{ marginTop: 8 }} />
@@ -148,7 +149,7 @@ export default function ScanKehadiran({ umkmList, daftarProgram, onSelesai }) {
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
               <button className="btn-secondary" onClick={onSelesai}>Batal</button>
-              <button className="btn-primary" style={{ flex: 1 }} onClick={mulaiScan} disabled={!namaProgram.trim()}>📷 Mulai Scan</button>
+              <button className="btn-primary" style={{ flex: 1 }} onClick={mulaiScan} disabled={!namaProgram.trim()}><Icon name="kamera" size={16} /> Mulai scan</button>
             </div>
           </>
         ) : (
@@ -172,7 +173,7 @@ export default function ScanKehadiran({ umkmList, daftarProgram, onSelesai }) {
 
             <div style={{ marginTop: 14 }}>
               <label style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--teal-900)', display: 'block', marginBottom: 5 }}>UMKM belum punya QR? Cari manual:</label>
-              <input value={cariManual} onChange={(e) => setCariManual(e.target.value)} placeholder="🔍 Cari nama UMKM..." style={{ width: '100%', padding: '9px 10px', border: '1.4px solid var(--line)', borderRadius: 8, fontSize: 13 }} />
+              <input value={cariManual} onChange={(e) => setCariManual(e.target.value)} placeholder="Cari nama UMKM" aria-label="Cari nama UMKM" style={{ width: '100%', padding: '9px 10px', border: '1.4px solid var(--line)', borderRadius: 8, fontSize: 13 }} />
               {cariHasil.length > 0 && (
                 <div style={{ marginTop: 6, border: '1.4px solid var(--line)', borderRadius: 8, overflow: 'hidden' }}>
                   {cariHasil.map((u) => (
@@ -199,7 +200,7 @@ export default function ScanKehadiran({ umkmList, daftarProgram, onSelesai }) {
               </div>
             </div>
 
-            <button className="btn-primary" style={{ width: '100%', marginTop: 14 }} onClick={selesai}>✅ Selesai ({tercatat.length} tercatat)</button>
+            <button className="btn-primary" style={{ width: '100%', marginTop: 14 }} onClick={selesai}><Icon name="centang" size={16} /> Selesai ({tercatat.length} tercatat)</button>
           </>
         )}
       </div>
