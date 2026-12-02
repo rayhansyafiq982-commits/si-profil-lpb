@@ -758,3 +758,23 @@ tbody tr:hover { background: var(--cream); cursor: pointer; }
 .app-shell .segmented { background: #e7ebe5; border-radius: 10px; }
 .app-shell .segmented button { border-radius: 8px; transition: background 0.25s var(--ease), color 0.25s var(--ease), box-shadow 0.25s var(--ease); }
 .app-shell .segmented button:hover:not(.on) { color: var(--ink); background: rgba(255,255,255,0.45); }
+
+/* =====================================================================
+   Logo mitra pendukung (PAMA, Yayasan Astra, SATU Indonesia)
+   ===================================================================== */
+.mitra { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.mitra-label {
+  font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #6b6255;
+}
+.mitra-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px 56px; }
+.mitra-list li { display: flex; align-items: center; }
+.mitra-list img { display: block; max-width: 100%; height: auto; }
+.mitra-kecil { gap: 8px; }
+.mitra-kecil .mitra-list { gap: 14px 40px; }
+.mitra-kecil .mitra-label { font-size: 10px; }
+@media (max-width: 520px) { .mitra-list { gap: 16px 32px; } .lp-mitra { margin-bottom: 48px; } }
+@media print { .mitra-list img { filter: none; } }
+
+/* Pita mitra di landing page, tepat di bawah hero */
+.lp-mitra { padding: 32px 0 40px; margin-bottom: 72px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--white); }

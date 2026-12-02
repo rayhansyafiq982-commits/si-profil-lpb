@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import QRCode from 'qrcode';
 import { supabase } from '../../../../../lib/supabase';
+import Icon from '../../../../../components/Icon';
+import MitraLogos from '../../../../../components/MitraLogos';
 
 export default function KartuProfilPage() {
   const { id } = useParams();
@@ -45,8 +47,8 @@ export default function KartuProfilPage() {
   return (
     <div style={{ maxWidth: 620, margin: '0 auto', padding: '24px 20px' }}>
       <div className="no-print" style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between' }}>
-        <a href={`/admin/umkm/${id}`} className="btn-ghost">← Kembali ke detail</a>
-        <button className="btn-primary" style={{ width: 'auto', padding: '10px 20px' }} onClick={() => window.print()}>🖨️ Cetak / Simpan PDF</button>
+        <a href={`/admin/umkm/${id}`} className="btn-ghost" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="kembali" size={16} /> Kembali ke detail</a>
+        <button className="btn-primary" style={{ width: 'auto', padding: '10px 20px' }} onClick={() => window.print()}><Icon name="cetak" size={16} style={{ verticalAlign: -3, marginRight: 6 }} />Cetak / simpan PDF</button>
       </div>
 
       <div className="card" style={{ border: '2px solid var(--teal-900)', padding: 28 }}>
@@ -100,7 +102,10 @@ export default function KartuProfilPage() {
           ) : <div style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Belum tercatat</div>}
         </div>
 
-        <div style={{ marginTop: 24, paddingTop: 12, borderTop: '1px solid var(--line)', fontSize: 10, color: 'var(--ink-soft)', textAlign: 'center' }}>
+        <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid var(--line)' }}>
+          <MitraLogos kecil label="Program pembinaan didukung oleh" />
+        </div>
+        <div style={{ marginTop: 12, fontSize: 10, color: 'var(--ink-soft)', textAlign: 'center' }}>
           Dicetak dari SI-PROFIL · {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
         </div>
       </div>

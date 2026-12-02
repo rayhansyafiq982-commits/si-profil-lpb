@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { supabase, catatLog, KATEGORI_PROGRAM, KELAS_OPSI, LEGALITAS_OPSI } from '../../../../lib/supabase';
 import { useRole } from '../../../../lib/RoleContext';
 import QRCode from 'qrcode';
+import Icon from '../../../../components/Icon';
 
 export default function UmkmDetail() {
   const { id } = useParams();
@@ -237,7 +238,7 @@ export default function UmkmDetail() {
 
   return (
     <div style={{ maxWidth: 980, margin: '0 auto' }}>
-      <Link href="/admin" className="no-print btn-ghost" style={{ display: 'inline-block', marginBottom: 12 }}>← Kembali ke daftar</Link>
+      <Link href="/admin" className="no-print btn-ghost" style={{ display: 'inline-flex', marginBottom: 12 }}><Icon name="kembali" size={16} /> Kembali ke daftar</Link>
 
       <div className="card" style={{ marginBottom: 20 }}>
         {!editProfil ? (
@@ -262,25 +263,25 @@ export default function UmkmDetail() {
               </div>
               {isAdmin && (
                 <button className="btn-ghost no-print" style={{ marginTop: 6, fontSize: 11.5 }} onClick={toggleStatus} disabled={savingStatus}>
-                  {savingStatus ? 'Menyimpan...' : '🔄 Ubah status Aktif / Tidak Aktif (tahun 2026)'}
+                  {savingStatus ? 'Menyimpan...' : <><Icon name="ulang" size={14} /> Ubah status Aktif / Tidak Aktif (tahun 2026)</>}
                 </button>
               )}
             </div>
             <div style={{ textAlign: 'right', fontSize: 13, color: 'var(--ink-soft)' }}>
-              <div>📞 {umkm.no_hp || 'Belum ada nomor'}</div>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="telepon" size={14} /> {umkm.no_hp || 'Belum ada nomor'}</div>
               <div>{umkm.bidang_usaha} {umkm.spesialisasi && `· ${umkm.spesialisasi}`}</div>
               <div style={{ marginTop: 6 }}>
                 {umkm.link_dibagikan_tanggal ? (
-                  <span className="badge ok">✅ Link dibagikan {new Date(umkm.link_dibagikan_tanggal).toLocaleDateString('id-ID')}</span>
+                  <span className="badge ok"><Icon name="centang" size={11} strokeWidth={2.6} style={{ verticalAlign: -1 }} /> Link dibagikan {new Date(umkm.link_dibagikan_tanggal).toLocaleDateString('id-ID')}</span>
                 ) : (
-                  <span className="badge warn">⚠ Link belum pernah dibagikan</span>
+                  <span className="badge warn"><Icon name="peringatan" size={11} style={{ verticalAlign: -1 }} /> Link belum pernah dibagikan</span>
                 )}
               </div>
               {isAdmin && (
                 <div className="no-print" style={{ display: 'flex', gap: 8, marginTop: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                  <button className="btn-secondary" style={{ fontSize: 12, padding: '8px 14px' }} onClick={mulaiEditProfil}>✏️ Edit Profil</button>
-                  <button className="btn-secondary" style={{ fontSize: 12, padding: '8px 14px' }} onClick={bagikanLink}>🔗 Bagikan Link Pribadi</button>
-                  <Link href={`/admin/umkm/${id}/kartu`} className="btn-secondary" style={{ fontSize: 12, padding: '8px 14px', textDecoration: 'none' }}>🖨️ Cetak Kartu</Link>
+                  <button className="btn-secondary" style={{ fontSize: 12, padding: '8px 14px' }} onClick={mulaiEditProfil}><Icon name="pensil" size={15} /> Edit profil</button>
+                  <button className="btn-secondary" style={{ fontSize: 12, padding: '8px 14px' }} onClick={bagikanLink}><Icon name="tautan" size={15} /> Bagikan link pribadi</button>
+                  <Link href={`/admin/umkm/${id}/kartu`} className="btn-secondary" style={{ fontSize: 12, padding: '8px 14px', textDecoration: 'none' }}><Icon name="cetak" size={15} /> Cetak kartu</Link>
                 </div>
               )}
             </div>
@@ -288,7 +289,7 @@ export default function UmkmDetail() {
         ) : (
           <div className="no-print">
             <h4 style={{ fontSize: 15, marginBottom: 14 }}>Edit Profil UMKM</h4>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
               <div className="field"><label>Nama UMKM</label><input value={profilForm.nama_umkm || ''} onChange={(e) => setProfilForm({ ...profilForm, nama_umkm: e.target.value })} /></div>
               <div className="field"><label>Nama Pemilik</label><input value={profilForm.nama_pemilik || ''} onChange={(e) => setProfilForm({ ...profilForm, nama_pemilik: e.target.value })} /></div>
               <div className="field"><label>No. HP</label><input value={profilForm.no_hp || ''} onChange={(e) => setProfilForm({ ...profilForm, no_hp: e.target.value })} /></div>
@@ -315,17 +316,17 @@ export default function UmkmDetail() {
               <div style={{ background: 'var(--cream)', padding: '10px 12px', borderRadius: 8, fontSize: 11.5, wordBreak: 'break-all', fontFamily: 'JetBrains Mono, monospace', marginBottom: 8 }}>
                 {linkPribadi}
               </div>
-              <button className="btn-primary" style={{ fontSize: 12.5, padding: '9px 14px' }} onClick={() => navigator.clipboard.writeText(linkPribadi)}>📋 Salin Link</button>
+              <button className="btn-primary" style={{ fontSize: 12.5, padding: '9px 14px' }} onClick={() => navigator.clipboard.writeText(linkPribadi)}><Icon name="salin" size={15} /> Salin link</button>
             </div>
           </div>
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 16, marginBottom: 20 }}>
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
             <h4 style={{ fontSize: 15 }}>Legalitas</h4>
-            {isAdmin && !editLegalitas && <button className="btn-ghost no-print" onClick={mulaiEditLegalitas}>✏️ Edit</button>}
+            {isAdmin && !editLegalitas && <button className="btn-ghost no-print" onClick={mulaiEditLegalitas}><Icon name="pensil" size={15} /> Edit</button>}
           </div>
           {!editLegalitas ? (
             <>
@@ -334,7 +335,7 @@ export default function UmkmDetail() {
               )}
               {legalitas.find((l) => l.catatan) && (
                 <div style={{ marginTop: 10, background: 'var(--gold-100)', padding: '8px 12px', borderRadius: 8, fontSize: 12.5, color: '#6b4e10' }}>
-                  💬 {legalitas.find((l) => l.catatan).catatan}
+                  <Icon name="catatan" size={14} style={{ verticalAlign: -2, marginRight: 4 }} />{legalitas.find((l) => l.catatan).catatan}
                 </div>
               )}
             </>
@@ -356,7 +357,7 @@ export default function UmkmDetail() {
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
             <h4 style={{ fontSize: 15 }}>Produk & Kemasan</h4>
-            {isAdmin && !editProdukKemasan && <button className="btn-ghost no-print" onClick={() => setEditProdukKemasan(true)}>✏️ Edit</button>}
+            {isAdmin && !editProdukKemasan && <button className="btn-ghost no-print" onClick={() => setEditProdukKemasan(true)}><Icon name="pensil" size={15} /> Edit</button>}
           </div>
           {produk.length === 0 ? <div style={{ color: 'var(--ink-soft)', fontSize: 13 }}>Belum ada data produk.</div> : (
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
@@ -502,7 +503,7 @@ export default function UmkmDetail() {
             <button className="btn-primary" onClick={tambahProgram} disabled={!newProgram.tahun}>Simpan</button>
           </div>
         )}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12 }}>
           {KATEGORI_PROGRAM.map((kat) => (
             <div key={kat} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 12 }}>
               <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{kat}</div>

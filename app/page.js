@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import './landing.css';
+import MitraLogos from '../components/MitraLogos';
 
 const BAGIAN = [
   { id: 'beranda', label: 'Beranda' },
@@ -97,6 +98,12 @@ export default function LandingPage() {
               </Link>
               <div className="lp-hint">Isian tersimpan otomatis di perangkat Anda</div>
             </div>
+          </div>
+        </section>
+
+        <section className="lp-mitra" aria-label="Mitra pendukung">
+          <div className="wrap">
+            <MitraLogos />
           </div>
         </section>
 
