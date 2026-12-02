@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
-import { supabase, KELAS_OPSI, LEGALITAS_OPSI, KATEGORI_PROGRAM } from '../../lib/supabase';
+import { UMKM_KOLOM, supabase, KELAS_OPSI, LEGALITAS_OPSI, KATEGORI_PROGRAM } from '../../lib/supabase';
 import { fetchAll } from '../../lib/fetchAll';
 import Icon from '../../components/Icon';
 
@@ -47,7 +47,7 @@ export default function AdminDashboard() {
 
   async function loadData() {
     setLoading(true);
-    const { data: umkm } = await supabase.from('master_umkm').select('*').order('id_umkm');
+    const { data: umkm } = await supabase.from('master_umkm').select(UMKM_KOLOM).order('id_umkm');
     setUmkmList(umkm || []);
 
     const status = await fetchAll(() => supabase.from('status_tahunan').select('*').order('tahun').order('id'));
