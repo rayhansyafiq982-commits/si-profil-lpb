@@ -37,7 +37,10 @@ function LoginForm() {
         : 'Server tidak bisa dihubungi. Periksa koneksi internet, lalu coba lagi.');
       passRef.current?.focus();
     } else {
-      router.push(params.get('redirect') || '/admin/dashboard');
+      // Cegah open redirect: hanya izinkan path internal di bawah /admin.
+      const tujuan = params.get('redirect') || '';
+      const aman = /^\/admin(\/[\w\-\/\[\]]*)?$/.test(tujuan) ? tujuan : '/admin/dashboard';
+      router.push(aman);
     }
   }
 

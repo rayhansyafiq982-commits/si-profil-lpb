@@ -1,0 +1,8 @@
+# Kunci "anon" Supabase memang publik (dikirim ke browser) dan dilindungi RLS,
+# jadi file contoh env boleh memuatnya. Kunci service_role TIDAK BOLEH ada di repo.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Supabase anon key di file contoh"
+paths = ['''\.env\.local\.example''']

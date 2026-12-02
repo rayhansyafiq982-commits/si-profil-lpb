@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { supabase, catatLog, KATEGORI_PROGRAM, KELAS_OPSI, LEGALITAS_OPSI } from '../../../../lib/supabase';
+import { supabase, catatLog, UMKM_KOLOM, ambilAksesToken, KATEGORI_PROGRAM, KELAS_OPSI, LEGALITAS_OPSI } from '../../../../lib/supabase';
 import { useRole } from '../../../../lib/RoleContext';
 import QRCode from 'qrcode';
 import Icon from '../../../../components/Icon';
@@ -56,8 +56,10 @@ export default function UmkmDetail() {
 
   async function bagikanLink() {
     if (!isAdmin) return;
+    const token = await ambilAksesToken(umkm.id_umkm);
+    if (!token) { setAksiErr('Link pribadi tidak bisa diambil. Hanya akun admin yang boleh membagikan link.'); return; }
     const origin = window.location.origin;
-    const link = `${origin}/f/${umkm.id_umkm}/${umkm.akses_token}`;
+    const link = `${origin}/f/${umkm.id_umkm}/${token}`;
     setLinkPribadi(link);
     const qr = await QRCode.toDataURL(link, { width: 320, margin: 1, color: { dark: '#0B3B3C', light: '#FFFFFF' } });
     setQrDataUrl(qr);
@@ -222,7 +224,7 @@ export default function UmkmDetail() {
   async function loadAll() {
     setLoading(true);
     const [u, l, p, k, kl, o, pr, lg, st] = await Promise.all([
-      supabase.from('master_umkm').select('*').eq('id_umkm', id).single(),
+      supabase.from('master_umkm').select(UMKM_KOLOM).eq('id_umkm', id).single(),
       supabase.from('legalitas').select('*').eq('id_umkm', id),
       supabase.from('produk').select('*').eq('id_umkm', id),
       supabase.from('kemasan').select('*').eq('id_umkm', id),
