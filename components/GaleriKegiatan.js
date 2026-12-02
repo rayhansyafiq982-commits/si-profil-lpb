@@ -2,24 +2,25 @@
 
 import { useRef, useState, useEffect, useCallback } from 'react';
 
-// Foto dokumentasi kegiatan dari Google Drive LPB, dipilih per sektor.
+// Foto dokumentasi kegiatan 2026 dari Google Drive LPB, dipilih per sektor.
 // Sudah dikonversi ke WebP dan data lokasi (GPS/EXIF) sudah dihapus.
 // `besar` = lebar versi besar (untuk layar tajam dan tampilan penuh).
 // `bentuk`: 'tegak' memakai dua baris di grid, 'lebar' memakai dua kolom.
 export const FOTO_KEGIATAN = [
   { file: 'rumput-laut-panen', besar: 1200, w: 1200, h: 1600, bentuk: 'tegak', sektor: 'Rumput Laut', judul: 'Panen rumput laut bersama manajemen PAMA dan IMM', ket: 'Tihi-Tihi, Bontang · 2026' },
-  { file: 'padi-diskusi', besar: 1600, w: 1600, h: 1200, bentuk: 'lebar', sektor: 'Padi Organik', judul: 'Diskusi kelompok tani di tepi sawah', ket: 'Teluk Pandan, Kutai Timur · 2025' },
+  { file: 'padi-kompos', besar: 1600, w: 1600, h: 1200, bentuk: 'lebar', pos: 'center 30%', sektor: 'Padi Organik', judul: 'Membuat pupuk kompos bersama kelompok tani', ket: 'Mei 2026' },
   { file: 'jahe-lahan', besar: 1200, w: 1200, h: 1600, bentuk: 'tegak', sektor: 'Jahe Merah', judul: 'Lahan jahe merah petani binaan', ket: 'Mei 2026' },
-  { file: 'kuliner-amplang', besar: 1600, w: 1600, h: 1200, sektor: 'Kuliner', judul: 'Pelepasan ekspor Amplang Kuku Macan Qisbelin ke California', ket: '2025' },
   { file: 'horti-semai', besar: 1156, w: 1156, h: 868, sektor: 'Hortikultura', judul: 'Pelatihan menyemai bibit', ket: 'Juni 2026' },
   { file: 'jahe-panen', besar: 1280, w: 1280, h: 960, sektor: 'Jahe Merah', judul: 'Panen jahe merah', ket: 'Mei 2026' },
-  { file: 'padi-pelatihan', besar: 1280, w: 1280, h: 960, sektor: 'Padi Organik', judul: 'Pelatihan membuat pupuk organik dari dedaunan', ket: '' },
-  { file: 'rumput-laut-laut', besar: 1600, w: 1600, h: 900, sektor: 'Rumput Laut', judul: 'Pendampingan budidaya rumput laut di laut', ket: 'Bontang · 2021' },
-  { file: 'aren-pendampingan', besar: 1600, w: 1600, h: 1200, sektor: 'Gula Aren', judul: 'Pendampingan petani gula aren', ket: '2020' },
+  { file: 'peternakan-kurban', kecil: 720, besar: 720, w: 720, h: 1280, bentuk: 'tegak', sektor: 'Peternakan', judul: 'Pemasaran hewan kurban dari peternak binaan', ket: '2026' },
+  { file: 'pemasaran-erafresh', besar: 1600, w: 1600, h: 1201, bentuk: 'lebar', pos: 'center 12%', sektor: 'Pemasaran', judul: 'Amplang UMKM binaan masuk ke Era Fresh', ket: 'Mei 2026' },
+  { file: 'aren-produk', besar: 1200, w: 1200, h: 1600, bentuk: 'tegak', sektor: 'Gula Aren', judul: 'Jahe merah instan gula aren produksi UMKM Aren Melambai', ket: 'Kandolo, Kutai Timur · Juli 2026' },
+  { file: 'pelatihan-bm', besar: 1600, w: 1600, h: 1201, bentuk: 'lebar', pos: 'center 40%', sektor: 'Pelatihan', judul: 'Pelatihan Basic Mentality untuk pelaku UMKM', ket: 'Mei 2026' },
 ];
 
 const src = (f, w) => `/kegiatan/${f}-${w}.webp`;
-const srcSet = (f) => `${src(f.file, 800)} 800w, ${src(f.file, f.besar)} ${f.besar}w`;
+const kecil = (f) => f.kecil || 800;
+const srcSet = (f) => (kecil(f) === f.besar ? `${src(f.file, f.besar)} ${f.besar}w` : `${src(f.file, kecil(f))} ${kecil(f)}w, ${src(f.file, f.besar)} ${f.besar}w`);
 
 export default function GaleriKegiatan() {
   const dialogRef = useRef(null);
@@ -58,9 +59,10 @@ export default function GaleriKegiatan() {
             <button type="button" className="lp-galeri-btn" onClick={(e) => buka(i, e.currentTarget)}
               aria-label={`Perbesar foto: ${foto.judul}`}>
               <img
-                src={src(foto.file, 800)} srcSet={srcSet(foto)}
+                src={src(foto.file, kecil(foto))} srcSet={srcSet(foto)}
                 sizes="(max-width: 640px) 50vw, (max-width: 1100px) 34vw, 300px"
                 width={foto.w} height={foto.h} alt="" loading="lazy" decoding="async"
+                style={foto.pos ? { objectPosition: foto.pos } : undefined}
               />
               <span className="lp-galeri-cap">
                 <span className="lp-galeri-sektor">{foto.sektor}</span>

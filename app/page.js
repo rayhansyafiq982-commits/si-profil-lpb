@@ -180,7 +180,7 @@ export default function LandingPage() {
             <div className="lp-head-block">
               <span className="lp-pill gold"><span className="ms">photo_camera</span> Dokumentasi</span>
               <h2>Kegiatan di Lapangan</h2>
-              <p>Sebagian kegiatan pelatihan, pendampingan, dan pemasaran bersama UMKM binaan di Bontang dan Kutai Timur. Ketuk foto untuk melihat lebih besar.</p>
+              <p>Kegiatan pelatihan, pendampingan, dan pemasaran bersama UMKM binaan di Bontang dan Kutai Timur sepanjang 2026. Ketuk foto untuk melihat lebih besar.</p>
             </div>
             <GaleriKegiatan />
           </div>
