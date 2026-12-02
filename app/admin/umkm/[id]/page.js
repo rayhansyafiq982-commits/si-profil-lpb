@@ -459,10 +459,10 @@ export default function UmkmDetail() {
             {isAdmin && !editProdukKemasan && <button className="btn-ghost no-print" onClick={() => setEditProdukKemasan(true)}><Icon name="pensil" size={15} /> Edit</button>}
           </div>
           {produk.length === 0 ? <div style={{ color: 'var(--ink-soft)', fontSize: 13 }}>Belum ada data produk.</div> : (
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
+            <ul className="item-list">
               {produk.map((p) => (
-                <li key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <span>{p.nama_produk} {p.varian && `(${p.varian})`}</span>
+                <li key={p.id}>
+                  <span>{p.nama_produk} {p.varian && <span className="muted">({p.varian})</span>}</span>
                   {editProdukKemasan && <button type="button" className="no-print btn-danger-link" onClick={() => hapusProduk(p.id)} aria-label={`Hapus produk ${p.nama_produk}`}>Hapus</button>}
                 </li>
               ))}
@@ -471,7 +471,7 @@ export default function UmkmDetail() {
           {kemasan.length > 0 && (
             <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--ink-soft)' }}>
               {kemasan.map((k) => (
-                <div key={k.id} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div key={k.id} className="item-row">
                   <span>Kemasan: {k.jenis_kemasan}</span>
                   {editProdukKemasan && <button type="button" className="no-print btn-danger-link" onClick={() => hapusKemasan(k.id)} aria-label={`Hapus kemasan ${k.jenis_kemasan}`}>Hapus</button>}
                 </div>

@@ -840,11 +840,17 @@ main:focus { outline: none; }
   .app-shell .btn-primary, .app-shell .btn-secondary, .app-shell .btn-ghost, .app-shell .btn-sm,
   .app-shell .btn-filter-toggle, .app-shell .view-toggle button, .app-shell .segmented button, .app-shell .seg button,
   .app-shell .side-link, .app-shell .side-logout, .app-shell .prog-toggle, .app-shell .btn-danger-link,
-  .app-shell .chip-toggle, .app-shell .chip, .app-shell .row-toggle, .app-shell .pick-row, .app-burger { min-height: 44px; }
+  .app-shell .chip-toggle, .app-shell button.chip, .app-shell .row-toggle, .app-shell .pick-row, .app-burger { min-height: 44px; }
   .app-shell .btn-danger-link, .app-burger, .app-shell .view-toggle button { min-width: 44px; }
-  .app-shell .chip { display: inline-flex; align-items: center; }
+  .app-shell button.chip { display: inline-flex; align-items: center; }
   .app-shell .sort-btn { min-height: 32px; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .app-shell .sort-select { padding: 9px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--paper); font: inherit; font-size: 13.5px; color: var(--ink); }
 .lp a.skip-link, .pf a.skip-link, .app-shell a.skip-link { color: #fff; }
+
+/* Daftar produk & kemasan di detail UMKM: nama dan tombol Hapus sejajar dalam satu baris */
+.item-list { list-style: none; margin: 0; padding: 0; font-size: 13.5px; }
+.item-list li, .item-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 32px; }
+.item-list li + li { border-top: 1px solid var(--line); }
+.item-list .muted { color: var(--ink-soft); }
