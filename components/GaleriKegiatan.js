@@ -10,12 +10,12 @@ export const FOTO_KEGIATAN = [
   { file: 'rumput-laut-panen', besar: 1200, w: 1200, h: 1600, bentuk: 'tegak', sektor: 'Rumput Laut', judul: 'Panen rumput laut bersama manajemen PAMA dan IMM', ket: 'Tihi-Tihi, Bontang · 2026' },
   { file: 'padi-kompos', besar: 1600, w: 1600, h: 1200, bentuk: 'lebar', pos: 'center 30%', sektor: 'Padi Organik', judul: 'Membuat pupuk kompos bersama kelompok tani', ket: 'Mei 2026' },
   { file: 'jahe-lahan', besar: 1200, w: 1200, h: 1600, bentuk: 'tegak', sektor: 'Jahe Merah', judul: 'Lahan jahe merah petani binaan', ket: 'Mei 2026' },
-  { file: 'horti-semai', besar: 1156, w: 1156, h: 868, sektor: 'Hortikultura', judul: 'Pelatihan menyemai bibit', ket: 'Juni 2026' },
-  { file: 'jahe-panen', besar: 1280, w: 1280, h: 960, sektor: 'Jahe Merah', judul: 'Panen jahe merah', ket: 'Mei 2026' },
+  { file: 'horti-semai', besar: 1156, w: 1156, h: 868, bentuk: 'lebar', pos: 'center 55%', sektor: 'Hortikultura', judul: 'Pelatihan menyemai bibit', ket: 'Juni 2026' },
   { file: 'peternakan-kurban', kecil: 720, besar: 720, w: 720, h: 1280, bentuk: 'tegak', sektor: 'Peternakan', judul: 'Pemasaran hewan kurban dari peternak binaan', ket: '2026' },
   { file: 'pemasaran-erafresh', besar: 1600, w: 1600, h: 1201, bentuk: 'lebar', pos: 'center 12%', sektor: 'Pemasaran', judul: 'Amplang UMKM binaan masuk ke Era Fresh', ket: 'Mei 2026' },
-  { file: 'aren-produk', besar: 1200, w: 1200, h: 1600, bentuk: 'tegak', sektor: 'Gula Aren', judul: 'Jahe merah instan gula aren produksi UMKM Aren Melambai', ket: 'Kandolo, Kutai Timur · Juli 2026' },
+  { file: 'jahe-panen', besar: 1280, w: 1280, h: 960, sektor: 'Jahe Merah', judul: 'Panen jahe merah', ket: 'Mei 2026' },
   { file: 'pelatihan-bm', besar: 1600, w: 1600, h: 1201, bentuk: 'lebar', pos: 'center 40%', sektor: 'Pelatihan', judul: 'Pelatihan Basic Mentality untuk pelaku UMKM', ket: 'Mei 2026' },
+  { file: 'aren-sertifikasi', kecil: 608, besar: 608, w: 608, h: 435, sektor: 'Gula Aren', judul: 'Pendampingan sertifikasi organik aren bersama LSO INOFICE', ket: 'Kandolo, Teluk Pandan · Oktober 2026' },
 ];
 
 const src = (f, w) => `/kegiatan/${f}-${w}.webp`;
