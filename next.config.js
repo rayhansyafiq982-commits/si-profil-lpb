@@ -1,9 +1,9 @@
 /** @type {import('next').NextConfig} */
 const SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://faqqzypzdxsttttxgbst.supabase.co';
 
-// Header keamanan dasar (OWASP Secure Headers). CSP sengaja masih mengizinkan
-// 'unsafe-inline' untuk style/script karena Next.js 14 menyisipkan skrip inline
-// tanpa nonce; perketat dengan nonce setelah upgrade.
+// Header keamanan dasar (OWASP Secure Headers). CSP masih mengizinkan 'unsafe-inline'
+// karena Next.js menyisipkan skrip inline; untuk CSP berbasis nonce perlu proxy.js
+// + rendering dinamis di semua halaman (trade-off: halaman tidak lagi statis).
 const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },

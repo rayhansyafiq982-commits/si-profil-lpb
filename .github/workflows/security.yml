@@ -34,9 +34,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      # Gagal kalau ada CVE critical. Next.js 14 saat ini masih punya advisory critical
-      # yang baru diperbaiki di Next 16, jadi job ini akan MERAH sampai upgrade dilakukan.
-      - run: npm audit --omit=dev --audit-level=critical
+      # Gagal kalau ada CVE high/critical di dependensi production.
+      - run: npm audit --omit=dev --audit-level=high
 
   sast:
     name: Static analysis (Semgrep OWASP)
