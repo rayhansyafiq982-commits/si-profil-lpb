@@ -635,6 +635,8 @@ function ImporFoto({ rows, foto, onTutup, onSelesai }) {
           let blob = t.blob;
           let tipe = t.tipe;
           if (blob.size > 4.5 * 1024 * 1024) { blob = await kecilkanFoto(blob); tipe = 'image/jpeg'; }
+          // Isi ZIP tidak membawa tipe file; tanpa ini Storage menolaknya sebagai application/octet-stream.
+          if (blob.type !== tipe) blob = new Blob([blob], { type: tipe });
           const up = await supabase.storage.from(BUCKET).upload(t.path, blob, { contentType: tipe, upsert: false });
           if (up.error && !/exist|duplicate/i.test(up.error.message || '')) throw up.error;
           const { error } = await supabase.from('pica_foto').upsert({ pica_id: t.pica_id, path: t.path, urutan: t.urutan }, { onConflict: 'path', ignoreDuplicates: true });
