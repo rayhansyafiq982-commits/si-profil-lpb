@@ -5,11 +5,12 @@ import { supabase } from '../../../lib/supabase';
 import { useRole } from '../../../lib/RoleContext';
 import { Segmented } from '../../../components/Motion';
 import Icon from '../../../components/Icon';
+import { LineChart, Legend } from '../../../components/Charts';
+import { BATAS, pct, nilaiTeks, bobotTeks, Scorecard, KeyFigures, IndikatorBars } from '../../../components/KpiReport';
 import { BULAN, BULAN_PANJANG, angka } from '../../../lib/format';
 
 // Rumus sama dengan file "KPI LPB Pama Bessai Berinta" (form YDBA):
 // skor baris = MIN(total / target, 125%) x bobot; QCD & transaksi online = rata-rata bulan yang > 0.
-const BATAS = 1.25;
 const RATA_RATA = new Set(['qcd', 'transaksi_online']);
 const NAMA_KODE = {
   qcd: 'QCD Sektor Unggulan', transaksi_online: 'Persentase Transaksi Online',
@@ -27,9 +28,13 @@ const ASAL = {
 const KELAS = ['Pemula', 'Madya', 'Pra Mandiri', 'Mandiri'];
 const TAHUN_INI = new Date().getFullYear();
 
-const pct = (x, d = 1) => `${(x * 100).toLocaleString('id-ID', { maximumFractionDigits: d, minimumFractionDigits: d })}%`;
-const bobotTeks = (b) => `${(Number(b) * 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`;
-const nilaiTeks = (v, satuan) => (satuan === '%' ? Number(v).toLocaleString('id-ID', { maximumFractionDigits: 1 }) : angka(v));
+// Bulan terakhir yang sudah berjalan (indeks 0..11) untuk tahun KPI; -1 bila tahun belum mulai.
+const bulanBerjalan = (tahun) => (tahun < TAHUN_INI ? 11 : tahun > TAHUN_INI ? -1 : new Date().getMonth());
+const ANGKA_KUNCI = ['umkm_aktif', 'umkm_baru', 'pelatihan', 'pendampingan', 'naik_kelas_ydba', 'mandiri_ydba'];
+const LABEL_KUNCI = {
+  umkm_aktif: 'UMKM aktif', umkm_baru: 'UMKM baru', pelatihan: 'Ikut pelatihan', pendampingan: 'Didampingi',
+  naik_kelas_ydba: 'Naik kelas (YDBA)', mandiri_ydba: 'Mandiri (YDBA)',
+};
 
 function hitungBaris(ind, rincian, manual) {
   const bulan = Array(12).fill(0);
@@ -61,6 +66,7 @@ function TabelKpi({ judul, sub, baris, detail, adminMode, onManual, onPilih, pil
       return v ? nilaiTeks(v, '%') : <span className="kpi-nol">0</span>;
     }
     if (!v) return <span className="kpi-nol">0</span>;
+    if (!onPilih) return v;
     const on = pilihan && pilihan.kode === b.kode && pilihan.bulan === i + 1;
     return (
       <button type="button" className={`kpi-angka ${on ? 'on' : ''}`} onClick={() => onPilih(b.kode, i + 1)}
@@ -69,6 +75,7 @@ function TabelKpi({ judul, sub, baris, detail, adminMode, onManual, onPilih, pil
   };
   const totalSel = (b) => {
     if (RATA_RATA.has(b.kode)) return nilaiTeks(b.total, '%');
+    if (!onPilih) return angka(b.total);
     const on = pilihan && pilihan.kode === b.kode && pilihan.bulan == null;
     return (
       <button type="button" className={`kpi-angka total ${on ? 'on' : ''}`} onClick={() => onPilih(b.kode, null)}
@@ -79,7 +86,7 @@ function TabelKpi({ judul, sub, baris, detail, adminMode, onManual, onPilih, pil
     <section className="panel kpi-panel" aria-labelledby={`kpi-${judul}`}>
       <div className="panel-head">
         <div>
-          <h2 id={`kpi-${judul}`}>Report to {judul}</h2>
+          <h2 id={`kpi-${judul}`}>Rincian bulanan KPI {judul}</h2>
           <p className="panel-sub">{sub}</p>
         </div>
         <div className="kpi-skor" aria-label={`Total achievement ${pct(skorTotal)}`}>
@@ -162,28 +169,37 @@ function nilaiSampai(kode, arr, m) {
 }
 const skorKumulatif = (ind, arr, m) => Math.min(nilaiSampai(ind.kode, arr, m) / Number(ind.target), BATAS) * Number(ind.bobot || 0);
 
-function ProyeksiKpi({ judul, tahun, baris, detail, proyeksi, adminMode, onSimpan }) {
-  const [ubah, setUbah] = useState(false);
+// Rencana (proyeksi) per baris + progress kumulatif proyeksi vs realisasi. Dipakai ringkasan & panel proyeksi.
+function hitungProyeksi(baris, detail, proyeksi, tahun) {
+  const bulanTerakhir = bulanBerjalan(tahun);
   const rencana = (ind) => {
     const arr = Array(12).fill(0);
     proyeksi.filter((p) => p.id_indikator === ind.id).forEach((p) => { arr[p.bulan - 1] = Number(p.nilai); });
     return arr;
   };
+  const isi = (arr) => arr.some((v) => v > 0);
+  const kini = (b, arr) => (isi(arr) && bulanTerakhir >= 0 ? nilaiSampai(b.kode, arr, bulanTerakhir) / Number(b.target) : null);
   const rows = baris.map((b) => {
     const arr = rencana(b);
     const total = nilaiSampai(b.kode, arr, 11);
-    return { ...b, rencana: arr, totalRencana: total, skorRencana: Math.min(total / Number(b.target), BATAS) * Number(b.bobot || 0) };
+    return { ...b, rencana: arr, totalRencana: total, rencanaKini: kini(b, arr), skorRencana: Math.min(total / Number(b.target), BATAS) * Number(b.bobot || 0) };
   });
   const rowsDetail = (detail || []).map((b) => {
     const arr = rencana(b);
     const total = nilaiSampai(b.kode, arr, 11);
-    return { ...b, rencana: arr, totalRencana: total, capaiRencana: total / Number(b.target) };
+    return { ...b, rencana: arr, totalRencana: total, rencanaKini: kini(b, arr), capaiRencana: total / Number(b.target) };
   });
   const kosong = rows.every((r) => r.totalRencana === 0) && rowsDetail.every((r) => r.totalRencana === 0);
-  const bulanTerakhir = tahun < TAHUN_INI ? 11 : tahun > TAHUN_INI ? -1 : new Date().getMonth();
   const proyKum = BULAN.map((_, m) => rows.reduce((a, r) => a + skorKumulatif(r, r.rencana, m), 0));
   const realKum = BULAN.map((_, m) => (m <= bulanTerakhir ? rows.reduce((a, r) => a + skorKumulatif(r, r.bulan, m), 0) : null));
   const totalRencana = rows.reduce((a, r) => a + r.skorRencana, 0);
+  return { rows, rowsDetail, kosong, bulanTerakhir, proyKum, realKum, totalRencana, rencanaKini: kosong || bulanTerakhir < 0 ? null : proyKum[bulanTerakhir] };
+}
+
+function ProyeksiKpi({ judul, tahun, baris, detail, proyeksi, adminMode, onSimpan }) {
+  const [ubah, setUbah] = useState(false);
+  const { rows, rowsDetail, kosong, proyKum, realKum, totalRencana } = hitungProyeksi(baris, detail, proyeksi, tahun);
+  const persen = (v) => `${Math.round(v * 100)}%`;
 
   const sel = (r, i) => {
     const v = r.rencana[i];
@@ -262,6 +278,14 @@ function ProyeksiKpi({ judul, tahun, baris, detail, proyeksi, adminMode, onSimpa
           </div>
 
           <h3 className="kpi-subjudul">Progress kumulatif: proyeksi vs realisasi</h3>
+          <div className="kpi-chart">
+            <Legend items={[{ label: 'Proyeksi (rencana)', color: 'var(--plan)' }, { label: 'Realisasi', color: 'var(--accent)' }]} />
+            <LineChart height={240} max={1.25} unitLabel="Progress KPI" format={persen} formatTooltip={(v) => pct(v)}
+              series={[
+                { name: 'Proyeksi', values: proyKum, color: 'var(--plan)' },
+                { name: 'Realisasi', values: realKum, color: 'var(--accent)', area: true },
+              ]} />
+          </div>
           <div className="tbl-wrap">
             <table className="tbl dense kpi-tbl kpi-banding">
               <thead>
@@ -317,6 +341,8 @@ export default function KpiPage() {
   const [cari, setCari] = useState('');
   const [formErr, setFormErr] = useState('');
   const [semuaKenaikan, setSemuaKenaikan] = useState(false);
+  const [presentasi, setPresentasi] = useState(false);
+  const [diperbarui, setDiperbarui] = useState(null);
 
   const muat = useCallback(async (t) => {
     setMemuat(true);
@@ -341,6 +367,7 @@ export default function KpiPage() {
     setKenaikan(ken.data || []);
     const ada = [...new Set((th.data || []).map((x) => x.tahun))];
     setTahunList([...new Set([...ada, TAHUN_INI])].sort((a, b) => a - b));
+    setDiperbarui(new Date());
     setMemuat(false);
   }, []);
 
@@ -508,25 +535,58 @@ export default function KpiPage() {
 
   const tahunBaru = Math.max(...tahunList) + 1;
   const kosong = !memuat && indikator.length === 0;
+  const edit = isAdmin && !presentasi;
+
+  // Ringkasan eksekutif: proyeksi per laporan, angka kunci, periode & waktu data.
+  const ringkas = useMemo(() => ({
+    ydba: hitungProyeksi(laporan.ydba, laporan.ydbaDetail, proyeksi, tahun),
+    pama: hitungProyeksi(laporan.pama, [], proyeksi, tahun),
+  }), [laporan, proyeksi, tahun]);
+  const angkaKunci = useMemo(() => {
+    const semua = [...laporan.ydba, ...laporan.ydbaDetail, ...laporan.pama];
+    return ANGKA_KUNCI.map((k) => semua.find((b) => b.kode === k)).filter(Boolean)
+      .map((b) => ({ kode: b.kode, label: LABEL_KUNCI[b.kode], total: b.total, target: Number(b.target), satuan: b.satuan }));
+  }, [laporan]);
+  const bulanAkhir = bulanBerjalan(tahun);
+  const bulanKini = bulanAkhir >= 0 ? BULAN_PANJANG[bulanAkhir] : 'Januari';
+  const periode = bulanAkhir < 0 ? `Tahun ${tahun} (belum berjalan)` : bulanAkhir === 0 ? `Januari ${tahun}` : `Januari – ${BULAN_PANJANG[bulanAkhir]} ${tahun}`;
+  const waktuData = diperbarui ? diperbarui.toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  const skorYdba = laporan.ydba.reduce((a, b) => a + b.skor, 0);
+  const skorPama = laporan.pama.reduce((a, b) => a + b.skor, 0);
 
   return (
-    <div className="page kpi-page">
-      <header className="page-head">
-        <div>
-          <div className="eyebrow">KPI LPB Pama Bessai Berinta</div>
-          <h1>KPI {tahun}</h1>
-          <p className="page-sub">Angka terisi otomatis dari kegiatan program, UMKM baru, dan approval kelas. Satu UMKM dihitung sekali per indikator per tahun, di bulan kegiatan pertamanya.</p>
+    <div className={`page kpi-page ${presentasi ? 'kpi-presentasi' : ''}`}>
+      <header className="kr-cover">
+        <div className="kr-cover-brand">
+          <img src="/logo-master.png" alt="" width={48} height={48} />
+          <div>
+            <div className="eyebrow">LPB Pama Bessai Berinta</div>
+            <h1>Laporan Capaian KPI {tahun}</h1>
+            <p className="kr-cover-meta">
+              <span><Icon name="target" size={14} /> Periode {periode}</span>
+              {waktuData && <span><Icon name="ulang" size={14} /> Data per {waktuData}</span>}
+              <span>Pelapor: YDBA &amp; PT Pamapersada Nusantara</span>
+            </p>
+          </div>
         </div>
         <div className="page-actions no-print">
           <Segmented label="Pilih tahun KPI" value={tahun} onChange={setTahun} options={tahunList.map((t) => ({ value: t, label: String(t) }))} />
-          {isAdmin && !aturTarget && !kosong && <button className="btn-secondary btn-sm" onClick={mulaiAturTarget}><Icon name="pensil" size={16} /> Atur target</button>}
-          {isAdmin && <button className="btn-secondary btn-sm" onClick={() => buatTahun(tahunBaru)} disabled={sibuk}><Icon name="tambah" size={16} /> Buat KPI {tahunBaru}</button>}
-          <button className="btn-secondary btn-sm" onClick={() => window.print()}><Icon name="cetak" size={16} /> PDF</button>
+          <button type="button" className={`${presentasi ? 'btn-primary' : 'btn-secondary'} btn-sm`} onClick={() => setPresentasi((v) => !v)} aria-pressed={presentasi}>
+            <Icon name="mata" size={16} /> {presentasi ? 'Keluar mode presentasi' : 'Mode presentasi'}
+          </button>
+          <button className="btn-secondary btn-sm" onClick={() => window.print()}><Icon name="cetak" size={16} /> Unduh PDF</button>
         </div>
       </header>
+      {edit && (
+        <div className="kr-toolbar no-print">
+          <span className="kr-muted">Alat fasilitator</span>
+          {!aturTarget && !kosong && <button className="btn-ghost btn-sm" onClick={mulaiAturTarget}><Icon name="pensil" size={16} /> Atur target</button>}
+          <button className="btn-ghost btn-sm" onClick={() => buatTahun(tahunBaru)} disabled={sibuk}><Icon name="tambah" size={16} /> Buat KPI {tahunBaru}</button>
+        </div>
+      )}
 
       <p className="sr-only" role="status" aria-live="polite">{pesan}</p>
-      {pesan && <div className="kpi-pesan no-print" role="presentation"><Icon name="info" size={16} /> {pesan}<button type="button" className="btn-ghost btn-sm" onClick={() => setPesan('')} aria-label="Tutup pesan"><Icon name="silang" size={14} /></button></div>}
+      {pesan && !presentasi && <div className="kpi-pesan no-print" role="presentation"><Icon name="info" size={16} /> {pesan}<button type="button" className="btn-ghost btn-sm" onClick={() => setPesan('')} aria-label="Tutup pesan"><Icon name="silang" size={14} /></button></div>}
 
       {error && <div className="empty-state">{error}</div>}
       {memuat && !error && <><div className="panel skeleton" style={{ height: 320 }} /><div className="panel skeleton" style={{ height: 380 }} /></>}
@@ -540,7 +600,7 @@ export default function KpiPage() {
         </div>
       )}
 
-      {!memuat && !error && !kosong && aturTarget && (
+      {!memuat && !error && !kosong && aturTarget && edit && (
         <section className="panel" aria-labelledby="atur-target">
           <div className="panel-head">
             <div><h2 id="atur-target">Atur target KPI {tahun}</h2><p className="panel-sub">Bobot dalam persen. Total bobot tiap laporan sebaiknya 100%.</p></div>
@@ -579,15 +639,45 @@ export default function KpiPage() {
 
       {!memuat && !error && !kosong && (
         <>
-          <TabelKpi judul="YDBA" sub="Sumber: KPI Report YDBA. Klik angka untuk melihat UMKM yang terhitung."
-            baris={laporan.ydba} detail={laporan.ydbaDetail} adminMode={isAdmin} onManual={simpanManual} onPilih={pilih} pilihan={pilihan} />
-          <ProyeksiKpi judul="YDBA" tahun={tahun} baris={laporan.ydba} detail={laporan.ydbaDetail} proyeksi={proyeksi} adminMode={isAdmin} onSimpan={simpanProyeksi} />
-          <TabelKpi judul="PAMA" sub="Sumber: Laporan Pencapaian KPI PAMA. Klik angka untuk melihat UMKM yang terhitung."
-            baris={laporan.pama} adminMode={isAdmin} onManual={simpanManual} onPilih={pilih} pilihan={pilihan} />
-          <ProyeksiKpi judul="PAMA" tahun={tahun} baris={laporan.pama} proyeksi={proyeksi} adminMode={isAdmin} onSimpan={simpanProyeksi} />
+          <section className="kr-summary" aria-labelledby="kr-ringkasan">
+            <h2 id="kr-ringkasan" className="kr-section-title">Ringkasan eksekutif</h2>
+            <div className="kr-cards">
+              <Scorecard id="sc-ydba" judul="YDBA" sumber="Yayasan Dharma Bhakti Astra · KPI Report YDBA" skor={skorYdba} baris={laporan.ydba}
+                rencanaKini={ringkas.ydba.rencanaKini} rencanaAkhir={ringkas.ydba.kosong ? null : ringkas.ydba.totalRencana} bulanKini={bulanKini} href="#lap-ydba" />
+              <Scorecard id="sc-pama" judul="PAMA" sumber="PT Pamapersada Nusantara · Laporan Pencapaian KPI" skor={skorPama} baris={laporan.pama}
+                rencanaKini={ringkas.pama.rencanaKini} rencanaAkhir={ringkas.pama.kosong ? null : ringkas.pama.totalRencana} bulanKini={bulanKini} href="#lap-pama" />
+            </div>
+            <KeyFigures items={angkaKunci} />
+          </section>
 
-          {pilihan && (
-            <section id="kpi-rincian" className="panel" aria-labelledby="kpi-rincian-judul">
+          <section id="lap-ydba" className="panel kpi-panel kr-lap" aria-labelledby="ib-ydba">
+            <div className="panel-head">
+              <div>
+                <h2 id="ib-ydba">Capaian per indikator · YDBA</h2>
+                <p className="panel-sub">Realisasi {periode} terhadap target tahunan. Indikator 5.a–5.d adalah rincian UMKM Aktif dan tidak berbobot.</p>
+              </div>
+            </div>
+            <IndikatorBars rows={[...ringkas.ydba.rows, ...ringkas.ydba.rowsDetail]} bulanKini={bulanKini} />
+          </section>
+          <TabelKpi judul="YDBA" sub={`Sumber: KPI Report YDBA.${presentasi ? '' : ' Klik angka untuk melihat UMKM yang terhitung.'}`}
+            baris={laporan.ydba} detail={laporan.ydbaDetail} adminMode={edit} onManual={simpanManual} onPilih={presentasi ? null : pilih} pilihan={pilihan} />
+          <ProyeksiKpi judul="YDBA" tahun={tahun} baris={laporan.ydba} detail={laporan.ydbaDetail} proyeksi={proyeksi} adminMode={edit} onSimpan={simpanProyeksi} />
+
+          <section id="lap-pama" className="panel kpi-panel kr-lap kr-break" aria-labelledby="ib-pama">
+            <div className="panel-head">
+              <div>
+                <h2 id="ib-pama">Capaian per indikator · PAMA</h2>
+                <p className="panel-sub">Realisasi {periode} terhadap target tahunan.</p>
+              </div>
+            </div>
+            <IndikatorBars rows={ringkas.pama.rows} bulanKini={bulanKini} />
+          </section>
+          <TabelKpi judul="PAMA" sub={`Sumber: Laporan Pencapaian KPI PAMA.${presentasi ? '' : ' Klik angka untuk melihat UMKM yang terhitung.'}`}
+            baris={laporan.pama} adminMode={edit} onManual={simpanManual} onPilih={presentasi ? null : pilih} pilihan={pilihan} />
+          <ProyeksiKpi judul="PAMA" tahun={tahun} baris={laporan.pama} proyeksi={proyeksi} adminMode={edit} onSimpan={simpanProyeksi} />
+
+          {pilihan && !presentasi && (
+            <section id="kpi-rincian" className="panel kpi-ops" aria-labelledby="kpi-rincian-judul">
               <div className="panel-head">
                 <div>
                   <h2 id="kpi-rincian-judul">{NAMA_KODE[pilihan.kode]} · {pilihan.bulan ? BULAN_PANJANG[pilihan.bulan - 1] : `Sepanjang ${tahun}`}</h2>
@@ -612,14 +702,14 @@ export default function KpiPage() {
             </section>
           )}
 
-          <section className="panel" aria-labelledby="kn-judul">
+          <section className="panel kpi-ops" aria-labelledby="kn-judul">
             <div className="panel-head">
               <div>
                 <h2 id="kn-judul">Naik Kelas &amp; Mandiri {tahun}</h2>
                 <p className="panel-sub">Approval yang dicatat di sini langsung masuk KPI dan mengubah kelas UMKM tahun itu. UMKM yang sudah terhitung tidak dihitung dua kali.</p>
               </div>
             </div>
-            {isAdmin && (
+            {edit && (
               <form className="kn-form no-print" onSubmit={catatKenaikan} noValidate>
                 <div className="field kn-umkm">
                   <label htmlFor="kn-cari">UMKM</label>
@@ -699,7 +789,7 @@ export default function KpiPage() {
             )}
           </section>
 
-          <details className="panel kpi-cara">
+          <details className="panel kpi-cara kpi-ops">
             <summary>Cara menghitung</summary>
             <ul>
               <li><strong>Pelatihan, Pendampingan, Pemasaran, Pembiayaan:</strong> UMKM masuk di bulan kegiatan pertamanya tahun ini (bulan tanggal selesai bila diisi). Ikut lagi di bulan lain tidak menambah angka.</li>
@@ -711,6 +801,11 @@ export default function KpiPage() {
               <li><strong>KPI tiap baris</strong> = (total ÷ target, maksimal 125%) × bobot. Total achievement = jumlah KPI semua baris.</li>
             </ul>
           </details>
+
+          <footer className="kr-footer">
+            <span>Laporan Capaian KPI {tahun} · LPB Pama Bessai Berinta</span>
+            <span>Disusun otomatis dari SI-PROFIL{waktuData ? ` · data per ${waktuData}` : ''}</span>
+          </footer>
         </>
       )}
     </div>

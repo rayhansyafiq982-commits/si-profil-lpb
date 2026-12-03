@@ -63,17 +63,19 @@ function potongan(values) {
  * Grafik garis bulanan (Jan–Des). Satu sumbu saja.
  * series: [{ name, values: number[12] (null = belum ada data), color, area? }]
  */
-export function LineChart({ series, height = 260, format = rupiahSumbu, formatTooltip = rupiah, unitLabel = 'Rupiah' }) {
+export function LineChart({ series, height = 260, format = rupiahSumbu, formatTooltip = rupiah, unitLabel = 'Rupiah', max }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState(null);
   const pad = { l: 52, r: 16, t: 22, b: 30 };
   const sempit = width > 0 && width < 520;
   const iw = Math.max(0, width - pad.l - pad.r);
   const ih = height - pad.t - pad.b;
-  const maxVal = niceMax(Math.max(1, ...series.flatMap((s) => s.values.filter((v) => v != null))));
+  const dataMax = Math.max(...series.flatMap((s) => s.values.filter((v) => v != null)), 0);
+  const maxVal = max && dataMax <= max ? max : niceMax(Math.max(1, dataMax));
   const x = (i) => pad.l + (iw * i) / 11;
   const y = (v) => pad.t + ih - (v / maxVal) * ih;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * maxVal);
+  const langkah = max ? 5 : 4;
+  const ticks = Array.from({ length: langkah + 1 }, (_, k) => (k / langkah) * maxVal);
   const kunci = series.map((s) => s.values.join(',')).join('|') + width;
   const gid = useRef(`g${Math.random().toString(36).slice(2, 8)}`).current;
 
@@ -87,7 +89,7 @@ export function LineChart({ series, height = 260, format = rupiahSumbu, formatTo
   return (
     <div ref={ref} className="line-chart" style={{ position: 'relative', width: '100%', minHeight: height }}>
       {width > 0 && (
-        <svg width={width} height={height} onMouseMove={onMove} onMouseLeave={() => setHover(null)} role="img"
+        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} onMouseMove={onMove} onMouseLeave={() => setHover(null)} role="img"
           aria-label={`Grafik garis: ${series.map((s) => s.name).join(' dan ')}`}>
           <defs>
             {series.filter((s) => s.area).map((s) => (
