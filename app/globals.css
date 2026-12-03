@@ -1546,3 +1546,9 @@ main:focus { outline: none; }
   .pica-page .pica-foto-strip button { width: 26mm; height: 19mm; }
   .pica-page .stat-grid.pica-stat { break-inside: avoid; break-after: avoid; }
 }
+
+/* Form PICA: dibagi per bagian mengikuti alur kartu */
+.pica-form .pica-form-bagian { font-family: var(--font-jakarta), system-ui, sans-serif; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); margin: 18px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pica-form .pica-form-head + .pica-form-bagian, .pica-form .form-alert + .pica-form-bagian { border-top: 0; padding-top: 0; margin-top: 4px; }
+.pica-form-catatan { display: flex; gap: 8px; align-items: flex-start; margin: -4px 0 14px; padding: 9px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--ink); font-size: 13px; line-height: 1.5; }
+.pica-form-catatan svg { flex: none; margin-top: 2px; color: var(--accent); }

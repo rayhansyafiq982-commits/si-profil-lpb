@@ -155,10 +155,13 @@ export default function PicaPage() {
   }, [rencana]);
 
   const tahunTersedia = useMemo(() => {
+    // Tahun yang sudah punya PICA, daftar program AP & Budget, atau tahun berjalan: supaya
+    // PICA tahun baru (mis. 2027) bisa langsung dibuat walau belum ada isinya.
     const s = new Set(rows.map((r) => r.tahun));
-    s.add(2026);
+    rencana.forEach((r) => s.add(r.tahun));
+    s.add(new Date().getFullYear());
     return [...s].sort((a, b) => a - b);
-  }, [rows]);
+  }, [rows, rencana]);
 
   const rowsTahun = useMemo(() => rows.filter((r) => r.tahun === tahun), [rows, tahun]);
 
@@ -999,14 +1002,30 @@ function Lightbox({ fotos, awal = 0, onTutup }) {
 
 /* ---------- Form tambah / ubah ---------- */
 
-const KOLOM_URUT = ['program', 'periode_teks', 'sisa_budget', 'lampiran_url', 'foto'];
+const KOLOM_URUT = ['periode_teks', 'program', 'sisa_budget', 'lampiran_url', 'foto'];
+
+// Kebalikan pisahHasil: simpan dengan pola "Kegiatan : ... Result : ..." seperti di sheet.
+function gabungHasil(kegiatan, result) {
+  const k = (kegiatan || '').trim();
+  const r = (result || '').trim();
+  if (!k) return r || null;
+  return `Kegiatan :\n${k}\n\nResult :\n${r}`.trim();
+}
 const MANUAL = 'manual';
 
 function PicaForm({ awal, tim, rencana, rencanaMap, tahunAwal, bulanAwal, rows, fotoAwal, onTutup, onTersimpan }) {
   const baru = !awal.id;
-  const [v, setV] = useState(() => ({
-    tahun: awal.tahun || tahunAwal,
-    bulan: baru ? (bulanAwal || new Date().getMonth() + 1) : (awal.bulan || ''),
+  const [v, setV] = useState(() => {
+    const t = Number(awal.tahun || tahunAwal);
+    const sekarang = new Date();
+    // Bulan awal: bulan yang sedang dilihat; bila tidak ada, bulan ini (tahun berjalan) atau Januari (tahun lain).
+    const bulanBaru = bulanAwal || (t === sekarang.getFullYear() ? sekarang.getMonth() + 1 : 1);
+    const { kegiatan, result } = pisahHasil(awal.hasil);
+    return {
+    tahun: t,
+    bulan: baru ? bulanBaru : (awal.bulan || ''),
+    kegiatan,
+    result,
     periode_teks: awal.periode_teks || '',
     pilihProgram: awal.id_rencana ? String(awal.id_rencana) : (awal.program ? MANUAL : ''),
     program: awal.program || '',
@@ -1016,13 +1035,15 @@ function PicaForm({ awal, tim, rencana, rencanaMap, tahunAwal, bulanAwal, rows, 
     lokasi: awal.lokasi || '',
     peserta: awal.peserta || '',
     tanggal_kegiatan: awal.tanggal_kegiatan || '',
-    hasil: awal.hasil || '',
     problem: awal.problem || '',
     corrective_action: awal.corrective_action || '',
     sisa_budget: adaAngka(awal.sisa_budget) ? String(Math.round(awal.sisa_budget)) : '',
     catatan_budget: awal.catatan_budget || '',
     lampiran_url: awal.lampiran_url || '',
-  }));
+    };
+  });
+  const [catatan, setCatatan] = useState(''); // info alur: program disesuaikan / isian otomatis
+  const otomatis = useRef({}); // nilai yang diisi otomatis, boleh ditimpa saat program diganti
   const [fotoLama, setFotoLama] = useState(fotoAwal);
   const [fotoHapus, setFotoHapus] = useState([]);
   const [fotoBaru, setFotoBaru] = useState([]); // [{file, url, keterangan}]
@@ -1042,7 +1063,7 @@ function PicaForm({ awal, tim, rencana, rencanaMap, tahunAwal, bulanAwal, rows, 
     onTutup();
   }, [kotor, onTutup]);
   useEscape(!saving, tutup);
-  useEffect(() => { document.getElementById('pf-program')?.focus(); }, []);
+  useEffect(() => { document.getElementById(baru ? 'pf-tahun' : 'pf-program')?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function set(k, val) {
     setV((s) => ({ ...s, [k]: val }));
@@ -1065,6 +1086,66 @@ function PicaForm({ awal, tim, rencana, rencanaMap, tahunAwal, bulanAwal, rows, 
   }, [rencana, v.tahun]);
   const adaRencana = grupRencana.length > 0;
   const manual = v.pilihProgram === MANUAL;
+  const jumlahRencana = grupRencana.reduce((n, [, l]) => n + l.length, 0);
+
+  // Semua kunjungan sebelumnya dari program yang sama (lintas tahun: dicocokkan lewat nama resmi).
+  const riwayatProgram = useCallback((idRencana) => {
+    const nama = normal(rencanaMap[idRencana]?.nama_program);
+    return rows
+      .filter((x) => x.id !== awal.id && (x.id_rencana === idRencana || (nama && (normal(x.program) === nama || normal(rencanaMap[x.id_rencana]?.nama_program) === nama))))
+      .sort((a, b) => (b.tahun - a.tahun) || ((b.bulan || 0) - (a.bulan || 0)) || (b.id - a.id));
+  }, [rows, rencanaMap, awal.id]);
+
+  // Jumlah kunjungan tahun terpilih per program resmi, untuk label di daftar pilihan.
+  const kunjunganTahun = useMemo(() => {
+    const c = {};
+    rows.forEach((x) => { if (x.tahun === Number(v.tahun) && x.id_rencana && x.id !== awal.id) c[x.id_rencana] = (c[x.id_rencana] || 0) + 1; });
+    return c;
+  }, [rows, v.tahun, awal.id]);
+
+  function gantiTahun(nilai) {
+    const t = Number(nilai);
+    const n = { ...v, tahun: t };
+    setCatatan('');
+    if (v.pilihProgram && v.pilihProgram !== MANUAL) {
+      const lama = rencanaMap[v.pilihProgram];
+      if (lama && lama.tahun !== t) {
+        const sama = rencana.find((r) => r.tahun === t && normal(r.nama_program) === normal(lama.nama_program));
+        n.pilihProgram = sama ? String(sama.id) : '';
+        setCatatan(sama ? `Program disesuaikan ke daftar AP & Budget ${t}.` : `“${lama.nama_program}” tidak ada di daftar ${t}. Pilih ulang programnya.`);
+      }
+    }
+    setV(n);
+    setKotor(true);
+  }
+
+  function gantiProgram(nilai) {
+    const n = { ...v, pilihProgram: nilai };
+    setCatatan('');
+    if (err.program) setErr((e) => ({ ...e, program: undefined }));
+    setKotor(true);
+    if (baru && nilai && nilai !== MANUAL) {
+      const riwayat = riwayatProgram(Number(nilai));
+      const akhir = riwayat[0];
+      const auto = {};
+      const diisi = [];
+      const kosongAtauOtomatis = (k) => !v[k] || v[k] === otomatis.current[k];
+      if (akhir) {
+        [['pic', 'PIC'], ['lokasi', 'lokasi'], ['peserta', 'peserta']].forEach(([k, label]) => {
+          if (kosongAtauOtomatis(k) && akhir[k]) { n[k] = akhir[k]; auto[k] = akhir[k]; diisi.push(label); }
+        });
+      } else {
+        ['pic', 'lokasi', 'peserta'].forEach((k) => { if (v[k] && v[k] === otomatis.current[k]) n[k] = ''; });
+      }
+      otomatis.current = auto;
+      const keN = riwayat.filter((x) => x.tahun === Number(v.tahun) && x.bulan).length + 1;
+      const bagian = [];
+      if (akhir) bagian.push(`Kunjungan ke-${keN} tahun ${v.tahun}.`);
+      if (diisi.length) bagian.push(`${diisi.join(', ').replace(/^./, (c) => c.toUpperCase())} diisi dari kunjungan ${labelPeriode(akhir)} ${akhir.tahun}; ubah bila perlu.`);
+      setCatatan(bagian.join(' '));
+    }
+    setV(n);
+  }
 
   function pilihFoto(e) {
     const files = [...(e.target.files || [])].filter((f) => f.type.startsWith('image/'));
@@ -1107,7 +1188,7 @@ function PicaForm({ awal, tim, rencana, rencanaMap, tahunAwal, bulanAwal, rows, 
       lokasi: kosong(v.lokasi),
       peserta: kosong(v.peserta),
       tanggal_kegiatan: kosong(v.tanggal_kegiatan),
-      hasil: kosong(v.hasil),
+      hasil: gabungHasil(v.kegiatan, v.result),
       problem: kosong(v.problem),
       corrective_action: kosong(v.corrective_action),
       sisa_budget: v.sisa_budget === '' ? null : Number(v.sisa_budget),
@@ -1169,14 +1250,43 @@ function PicaForm({ awal, tim, rencana, rencanaMap, tahunAwal, bulanAwal, rows, 
         </div>
         <FormAlert pesan={saveErr} onCobaLagi={simpan} />
 
-        <AField id="pf-program" label="Program" error={!manual ? err.program : undefined}
-          hint={adaRencana ? `Daftar program resmi AP & Budget ${v.tahun}. Pilih "Tulis judul sendiri" bila tidak ada di daftar.` : undefined}>
+        <h4 className="pica-form-bagian">Periode</h4>
+        <div className="pica-form-grid dua">
+          <AField id="pf-tahun" label="Tahun">
+            {(a) => <select {...a} value={v.tahun} onChange={(e) => gantiTahun(e.target.value)}>{tahunOpsi.map((t) => <option key={t} value={t}>{t}</option>)}</select>}
+          </AField>
+          <AField id="pf-bulan" label="Bulan kunjungan">
+            {(a) => (
+              <select {...a} value={v.bulan} onChange={(e) => set('bulan', e.target.value)}>
+                {BULAN_PANJANG.map((b, i) => <option key={b} value={i + 1}>{b}</option>)}
+                <option value="">Rekap beberapa bulan</option>
+              </select>
+            )}
+          </AField>
+        </div>
+        {!v.bulan && (
+          <AField id="pf-periode_teks" label="Rentang periode rekap" error={err.periode_teks}>
+            {(a) => <input {...a} value={v.periode_teks} onChange={(e) => set('periode_teks', e.target.value)} placeholder={`mis. Januari - Oktober ${v.tahun}`} />}
+          </AField>
+        )}
+        <div className="pica-form-grid dua">
+          <AField id="pf-tanggal" label="Tanggal kegiatan" optional hint={`Boleh rentang, mis. 12-18 ${BULAN_PANJANG[(Number(v.bulan) || 1) - 1]} ${v.tahun}`}>
+            {(a) => <input {...a} value={v.tanggal_kegiatan} onChange={(e) => set('tanggal_kegiatan', e.target.value)} />}
+          </AField>
+          <AField id="pf-lokasi" label="Lokasi" optional>
+            {(a) => <input {...a} value={v.lokasi} onChange={(e) => set('lokasi', e.target.value)} />}
+          </AField>
+        </div>
+
+        <h4 className="pica-form-bagian">Program</h4>
+        <AField id="pf-program" label={`Program AP & Budget ${v.tahun}`} error={!manual ? err.program : undefined}
+          hint={adaRencana ? `${jumlahRencana} program resmi tahun ${v.tahun}. Pilih "Tulis judul sendiri" bila tidak ada di daftar.` : `Belum ada daftar program AP & Budget ${v.tahun}; tulis judulnya sendiri.`}>
           {(a) => (
-            <select {...a} value={v.pilihProgram} onChange={(e) => set('pilihProgram', e.target.value)}>
-              <option value="">{adaRencana ? 'Pilih program…' : 'Belum ada daftar program tahun ini'}</option>
+            <select {...a} value={v.pilihProgram} onChange={(e) => gantiProgram(e.target.value)}>
+              <option value="">{adaRencana ? 'Pilih program…' : 'Tidak ada daftar program tahun ini'}</option>
               {grupRencana.map(([kat, list]) => (
                 <optgroup key={kat} label={kat}>
-                  {list.map((r) => <option key={r.id} value={r.id}>{r.nama_program}</option>)}
+                  {list.map((r) => <option key={r.id} value={r.id}>{r.nama_program}{kunjunganTahun[r.id] ? ` · ${kunjunganTahun[r.id]} kunjungan` : ''}</option>)}
                 </optgroup>
               ))}
               {/* Program resmi tahun lain yang sedang tertaut tetap ditampilkan */}
@@ -1195,18 +1305,10 @@ function PicaForm({ awal, tim, rencana, rencanaMap, tahunAwal, bulanAwal, rows, 
         {!manual && !baru && awal.program && v.pilihProgram === String(awal.id_rencana) && normal(awal.program) !== normal(rencanaMap[awal.id_rencana]?.nama_program) && (
           <p className="hint" style={{ margin: '-8px 0 14px' }}>Judul di kartu tetap “{awal.program}” (dari sheet).</p>
         )}
-
-        <div className="pica-form-grid">
-          <AField id="pf-tahun" label="Tahun">
-            {(a) => <select {...a} value={v.tahun} onChange={(e) => set('tahun', e.target.value)}>{tahunOpsi.map((t) => <option key={t} value={t}>{t}</option>)}</select>}
-          </AField>
-          <AField id="pf-bulan" label="Bulan kunjungan">
-            {(a) => (
-              <select {...a} value={v.bulan} onChange={(e) => set('bulan', e.target.value)}>
-                {BULAN_PANJANG.map((b, i) => <option key={b} value={i + 1}>{b}</option>)}
-                <option value="">Rekap beberapa bulan</option>
-              </select>
-            )}
+        {catatan && <p className="pica-form-catatan" role="status"><Icon name="info" size={15} /> <span>{catatan}</span></p>}
+        <div className="pica-form-grid dua">
+          <AField id="pf-topik" label="Topik kegiatan" optional hint="mis. Visit ke-2: monitoring lahan">
+            {(a) => <input {...a} value={v.topik} onChange={(e) => set('topik', e.target.value)} />}
           </AField>
           <AField id="pf-status" label="Status">
             {(a) => (
@@ -1215,6 +1317,10 @@ function PicaForm({ awal, tim, rencana, rencanaMap, tahunAwal, bulanAwal, rows, 
               </select>
             )}
           </AField>
+        </div>
+
+        <h4 className="pica-form-bagian">Yang terlibat</h4>
+        <div className="pica-form-grid dua">
           <AField id="pf-pic" label="PIC">
             {(a) => (
               <select {...a} value={v.pic} onChange={(e) => set('pic', e.target.value)}>
@@ -1223,30 +1329,20 @@ function PicaForm({ awal, tim, rencana, rencanaMap, tahunAwal, bulanAwal, rows, 
               </select>
             )}
           </AField>
-        </div>
-        {!v.bulan && (
-          <AField id="pf-periode_teks" label="Rentang periode rekap" error={err.periode_teks}>
-            {(a) => <input {...a} value={v.periode_teks} onChange={(e) => set('periode_teks', e.target.value)} placeholder="mis. Januari - Oktober 2026" />}
+          <AField id="pf-peserta" label="Peserta" optional>
+            {(a) => <input {...a} value={v.peserta} onChange={(e) => set('peserta', e.target.value)} placeholder="mis. Team LPB & UMKM Padi Organik" />}
           </AField>
-        )}
+        </div>
 
-        <AField id="pf-topik" label="Topik kegiatan" optional hint="mis. Visit ke-2: monitoring lahan">
-          {(a) => <input {...a} value={v.topik} onChange={(e) => set('topik', e.target.value)} />}
+        <h4 className="pica-form-bagian">Kegiatan &amp; hasil</h4>
+        <AField id="pf-kegiatan" label="Kegiatan" optional hint="Apa saja yang dilakukan, satu per baris.">
+          {(a) => <textarea {...a} rows={4} value={v.kegiatan} onChange={(e) => set('kegiatan', e.target.value)} placeholder={'1. …\n2. …'} />}
         </AField>
-        <div className="pica-form-grid dua">
-          <AField id="pf-lokasi" label="Lokasi" optional>
-            {(a) => <input {...a} value={v.lokasi} onChange={(e) => set('lokasi', e.target.value)} />}
-          </AField>
-          <AField id="pf-tanggal" label="Tanggal kegiatan" optional hint="Boleh rentang, mis. 12-18 Oktober 2026">
-            {(a) => <input {...a} value={v.tanggal_kegiatan} onChange={(e) => set('tanggal_kegiatan', e.target.value)} />}
-          </AField>
-        </div>
-        <AField id="pf-peserta" label="Peserta" optional>
-          {(a) => <input {...a} value={v.peserta} onChange={(e) => set('peserta', e.target.value)} placeholder="mis. Team LPB & UMKM Padi Organik" />}
+        <AField id="pf-result" label="Hasil kegiatan" optional hint="Hasil yang dicapai; bagian ini ditonjolkan saat presentasi.">
+          {(a) => <textarea {...a} rows={5} value={v.result} onChange={(e) => set('result', e.target.value)} placeholder={'1. Terlaksana …\n2. …'} />}
         </AField>
-        <AField id="pf-hasil" label="Hasil kegiatan" optional hint='Tulis "Kegiatan :" lalu "Result :" agar hasil tampil terpisah saat presentasi.'>
-          {(a) => <textarea {...a} rows={6} value={v.hasil} onChange={(e) => set('hasil', e.target.value)} />}
-        </AField>
+
+        <h4 className="pica-form-bagian">PICA</h4>
         <div className="pica-form-grid dua">
           <AField id="pf-problem" label="Problem identification (PI)" optional>
             {(a) => <textarea {...a} rows={4} value={v.problem} onChange={(e) => set('problem', e.target.value)} />}
@@ -1256,6 +1352,7 @@ function PicaForm({ awal, tim, rencana, rencanaMap, tahunAwal, bulanAwal, rows, 
           </AField>
         </div>
 
+        <h4 className="pica-form-bagian">Dokumentasi &amp; budget</h4>
         <fieldset className="pica-form-foto" aria-describedby={err.foto ? 'pf-foto-err' : 'pf-foto-hint'}>
           <legend>Dokumentasi foto <span className="field-opt">(opsional)</span></legend>
           <div className="pica-form-foto-grid">
