@@ -222,7 +222,7 @@ export default function ProgramManagement() {
       </header>
       <FormAlert pesan={aksiErr} />
 
-      <div className="stat-grid five">
+      <div key={`stat-${tahunPilih}`} className="stat-grid five muncul">
         <div className="stat"><div className="stat-label">Program {tahunPilih}</div><div className="stat-value">{totalProgramTahunIni}</div></div>
         <div className="stat"><div className="stat-label">Sudah terlaksana</div><div className="stat-value">{jumlahSelesai}</div></div>
         <div className="stat"><div className="stat-label">Sedang berjalan</div><div className="stat-value">{jumlahBerjalan}</div></div>
@@ -234,7 +234,7 @@ export default function ProgramManagement() {
         <div className="card" style={{ marginBottom: 20 }}>
           <h4 style={{ fontSize: 15, marginBottom: 4 }}>Daftar {rencanaTahunIni.length} Program {tahunPilih}</h4>
           <p style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 12 }}>Mengikuti AP &amp; Budget LPB {tahunPilih}. Angka di kanan: UMKM peserta tercatat / target.</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 14 }}>
+          <div key={`daftar-${tahunPilih}`} className="muncul" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 14 }}>
             {KATEGORI_PROGRAM.concat(['Lainnya']).map((kat) => {
               const items = rencanaTahunIni.filter((r) => r.kategori === kat);
               if (items.length === 0) return null;
@@ -302,7 +302,7 @@ export default function ProgramManagement() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 14 }}>
+      <div key={`kategori-${tahunPilih}`} className="muncul" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 14 }}>
         {KATEGORI_PROGRAM.map((kat) => (
           <div key={kat} className="card">
             <h4 style={{ fontSize: 15, marginBottom: 12 }}>{kat}</h4>

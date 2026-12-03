@@ -217,7 +217,7 @@ export default function DashboardCSR() {
               <div className="no-print"><Segmented small label="Penilai" value={penilai} onChange={setPenilai} options={[{ value: 'PAMA', label: 'PAMA' }, { value: 'YDBA', label: 'YDBA' }]} /></div>
             </div>
             <SegmentedBar parts={r.kelasKini} height={18} />
-            <div className="kelas-grid">
+            <div key={penilai} className="kelas-grid muncul">
               {r.kelasKini.map((k) => (
                 <div key={k.label}>
                   <span className="chart-key" style={{ background: k.color }} />

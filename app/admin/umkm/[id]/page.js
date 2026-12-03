@@ -312,7 +312,7 @@ export default function UmkmDetail() {
   }
 
   return (
-    <div style={{ maxWidth: 980, margin: '0 auto' }}>
+    <div className="muncul-wadah" style={{ maxWidth: 980, margin: '0 auto' }}>
       <Link href="/admin" className="no-print btn-ghost" style={{ display: 'inline-flex', marginBottom: 12 }}><Icon name="kembali" size={16} /> Kembali ke daftar</Link>
       <FormAlert pesan={aksiErr} />
 

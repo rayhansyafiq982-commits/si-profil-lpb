@@ -190,13 +190,13 @@ export default function StatistikDashboard() {
         </div>
       </header>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14, marginBottom: 18 }}>
+      <div key={`ringkas-${tahun}`} className="muncul" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14, marginBottom: 18 }}>
         <div className="kpi-card"><div className="kpi-val" style={{ color: 'var(--sage)' }}>{ringkasanStatus.aktif}</div><div className="kpi-lbl">UMKM Aktif ({tahun})</div></div>
         <div className="kpi-card"><div className="kpi-val" style={{ color: 'var(--clay)' }}>{ringkasanStatus.tidakAktif}</div><div className="kpi-lbl">UMKM Tidak Aktif ({tahun})</div></div>
         <div className="kpi-card"><div className="kpi-val" style={{ color: 'var(--teal-900)' }}>{ringkasanStatus.pct}%</div><div className="kpi-lbl">% Aktif dari total {ringkasanStatus.total}</div></div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 18 }}>
+      <div key={`grafik-${tahun}`} className="muncul" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 18 }}>
         <CardChart
           title="Distribusi Kelas Kemandirian"
           subtitle={

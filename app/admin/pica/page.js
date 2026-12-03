@@ -165,10 +165,13 @@ export default function PicaPage() {
 
   const rowsTahun = useMemo(() => rows.filter((r) => r.tahun === tahun), [rows, tahun]);
 
-  // Bulan terakhir yang punya data jadi pilihan awal: itulah yang dibahas di review bulan ini.
+  // Tahun berjalan selalu dibuka di bulan berjalan, walau belum ada isinya: yang
+  // dibahas di review adalah bulan ini. Tahun lain dibuka di bulan terakhir yang berisi.
   useEffect(() => {
     if (loading) return;
     if (periodeBerikut.current !== null) { setPeriode(periodeBerikut.current); periodeBerikut.current = null; return; }
+    const kini = new Date();
+    if (tahun === kini.getFullYear()) { setPeriode(kini.getMonth() + 1); return; }
     const bulanAda = rowsTahun.filter((r) => r.bulan).map((r) => r.bulan);
     setPeriode(bulanAda.length ? Math.max(...bulanAda) : 'semua');
   }, [loading, tahun]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -305,6 +308,11 @@ export default function PicaPage() {
   const posisi = urutanBulan.indexOf(periodeEfektif);
   const bisaGeser = (d) => posisi + d >= 0 && posisi + d < urutanBulan.length;
   const geserBulan = (d) => { if (bisaGeser(d)) setPeriode(urutanBulan[posisi + d]); };
+  // Bulan berisi terdekat sebelum bulan yang dipilih, untuk tautan cepat di tampilan kosong.
+  const bulanSebelumnyaAda = typeof periodeEfektif === 'number'
+    ? Object.keys(hitungBulan).filter((k) => /^\d+$/.test(k) && Number(k) < periodeEfektif).map(Number).sort((a, b) => b - a)[0]
+    : undefined;
+  const kunciEfek = `${tahun}|${periodeEfektif}|${tampilan}|${fPic}|${fStatus}`;
   const labelFilter = modeProgram
     ? (typeof periodeEfektif === 'number' ? `Januari – ${BULAN_PANJANG[periodeEfektif - 1]} ${tahun}` : `Tahun ${tahun}`)
     : `${judulPeriode} ${tahun}`;
@@ -448,13 +456,13 @@ export default function PicaPage() {
       </section>
 
       {modeProgram ? (
-        <div className="stat-grid pica-stat">
+        <div key={`stat-${kunciEfek}`} className="stat-grid pica-stat muncul">
           <div className="stat"><div className="stat-label">Program</div><div className="stat-value">{angka(ringkasProgram.total)}</div><div className="stat-sub">{angka(ringkasProgram.kunjungan)} kunjungan/kegiatan</div></div>
           <div className="stat"><div className="stat-label">Selesai</div><div className="stat-value" style={{ color: 'var(--good)' }}>{angka(ringkasProgram.selesai)}</div><div className="stat-sub">Menurut status kunjungan terakhir</div></div>
           <div className="stat"><div className="stat-label">Masih berjalan</div><div className="stat-value" style={{ color: '#8a4f14' }}>{angka(ringkasProgram.berjalan)}</div><div className="stat-sub">{ringkasProgram.adaProblem} program punya problem tercatat</div></div>
         </div>
       ) : (
-        <div className="stat-grid pica-stat">
+        <div key={`stat-${kunciEfek}`} className="stat-grid pica-stat muncul">
           <div className="stat"><div className="stat-label">PICA {judulPeriode.toLowerCase()}</div><div className="stat-value">{angka(ringkas.total)}</div><div className="stat-sub">{ringkas.adaProblem} dengan problem tercatat</div></div>
           <div className="stat"><div className="stat-label">Selesai</div><div className="stat-value" style={{ color: 'var(--good)' }}>{angka(ringkas.Done)}</div><div className="stat-sub">{ringkas.total ? Math.round((ringkas.Done / ringkas.total) * 100) : 0}% dari PICA yang tampil</div></div>
           <div className="stat"><div className="stat-label">Masih berjalan</div><div className="stat-value" style={{ color: '#8a4f14' }}>{angka(ringkas['Working on it'] + ringkas.Stuck)}</div><div className="stat-sub">{ringkas.Stuck ? `${ringkas.Stuck} terkendala` : 'Tidak ada yang terkendala'}</div></div>
@@ -464,13 +472,28 @@ export default function PicaPage() {
       <p className="sr-only" aria-live="polite">{jumlahTampil} {modeProgram ? 'program' : 'PICA'} ditampilkan</p>
 
       {jumlahTampil === 0 ? (
-        <div className="panel empty-state">
+        <div key={`kosong-${kunciEfek}`} className="panel empty-state">
           {adaFilter
             ? <>Tidak ada {modeProgram ? 'program' : 'PICA'} yang cocok dengan saringan. <button type="button" className="btn-ghost btn-sm" onClick={kosongkanSaringan}>Hapus saringan</button></>
-            : <>Belum ada PICA untuk {modeProgram ? '' : `${judulPeriode.toLowerCase()} `}{tahun}.{isAdmin && <> <button type="button" className="btn-ghost btn-sm" onClick={(e) => bukaForm(null, e)}>Tambah PICA</button></>}</>}
+            : typeof periodeEfektif === 'number' && !modeProgram
+              ? (
+                <div className="pica-kosong">
+                  <p className="pica-kosong-judul">Belum ada PICA untuk {judulPeriode} {tahun}.</p>
+                  <p className="pica-kosong-sub">
+                    {tahun === new Date().getFullYear() && periodeEfektif === new Date().getMonth() + 1
+                      ? 'Ini bulan berjalan. PICA yang dicatat bulan ini akan tampil di sini.'
+                      : 'Tidak ada kunjungan atau kegiatan yang dicatat pada bulan ini.'}
+                  </p>
+                  <div className="pica-kosong-aksi">
+                    {isAdmin && <button type="button" className="btn-primary btn-sm" onClick={(e) => bukaForm(null, e)}><Icon name="tambah" size={15} /> Tambah PICA {judulPeriode}</button>}
+                    {bulanSebelumnyaAda && <button type="button" className="btn-ghost btn-sm" onClick={() => setPeriode(bulanSebelumnyaAda)}>Lihat {BULAN_PANJANG[bulanSebelumnyaAda - 1]} ({hitungBulan[bulanSebelumnyaAda]} PICA)</button>}
+                  </div>
+                </div>
+              )
+              : <>Belum ada PICA untuk {modeProgram ? '' : `${judulPeriode.toLowerCase()} `}{tahun}.{isAdmin && <> <button type="button" className="btn-ghost btn-sm" onClick={(e) => bukaForm(null, e)}>Tambah PICA</button></>}</>}
         </div>
       ) : modeProgram ? (
-        <div className="pica-list">
+        <div key={`program-${kunciEfek}`} className="pica-list muncul">
           {programTersaring.map((g) => (
             <ProgramCard key={g.key} g={g} pic={pic} isAdmin={isAdmin} foto={foto}
               onFoto={(fotos, i) => setLihatFoto({ fotos, i })} ubahProps={ubahProps}
@@ -478,12 +501,12 @@ export default function PicaPage() {
           ))}
         </div>
       ) : (
-        kelompok.map((g) => (
+        <div key={`bulan-${kunciEfek}`}>{kelompok.map((g) => (
           <section key={g.k} className="pica-grup" aria-labelledby={`grup-${g.k}`}>
             {(periode === 'semua' || kelompok.length > 1)
               ? <h2 id={`grup-${g.k}`} className="pica-grup-judul">{g.judul} <span>{g.items.length} PICA</span></h2>
               : <h2 id={`grup-${g.k}`} className="sr-only">{g.judul}</h2>}
-            <div className="pica-list">
+            <div className="pica-list muncul">
               {g.items.map((p) => (
                 <PicaCard key={p.id} p={p} pic={pic(p.pic)} isAdmin={isAdmin} fotos={foto[p.id] || []}
                   programResmi={rencanaMap[p.id_rencana]?.nama_program}
@@ -491,7 +514,7 @@ export default function PicaPage() {
               ))}
             </div>
           </section>
-        ))
+        ))}</div>
       )}
 
       {form && (
