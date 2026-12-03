@@ -657,7 +657,7 @@ export default function KpiPage() {
         <>
           <section className="kr-summary" aria-labelledby="kr-ringkasan">
             <h2 id="kr-ringkasan" className="kr-section-title">Ringkasan eksekutif</h2>
-            <div className="kr-cards">
+            <div className="kr-cards muncul">
               <Scorecard id="sc-ydba" judul="YDBA" sumber="Yayasan Dharma Bhakti Astra · KPI Report YDBA" skor={skorYdba} baris={laporan.ydba}
                 rencanaKini={ringkas.ydba.rencanaKini} rencanaAkhir={ringkas.ydba.kosong ? null : ringkas.ydba.totalRencana} bulanKini={bulanKini} href="#lap-ydba" />
               <Scorecard id="sc-pama" judul="PAMA" sumber="PT Pamapersada Nusantara · Laporan Pencapaian KPI" skor={skorPama} baris={laporan.pama}

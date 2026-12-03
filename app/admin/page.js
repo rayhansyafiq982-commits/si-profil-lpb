@@ -42,6 +42,8 @@ export default function AdminDashboard() {
   const [sortDir, setSortDir] = useState('asc');
 
   const [tahunAktif] = useState(2026);
+  // Ganti kunci ini saat saringan/urutan berubah supaya baris & kartu muncul ulang dengan efek.
+  const kunciEfek = [viewMode, filterKelasPama, filterKelasYdba, filterWilayah, filterBidang, filterLegalitas, filterTahunMasuk, filterProgram, filterPerhatian, filterLinkBelum, sembunyikanTidakAktif, sortBy, sortDir].join('|');
 
   useEffect(() => { loadData(); }, []);
 
@@ -358,6 +360,7 @@ export default function AdminDashboard() {
               <div>{kolomUrut('status')}</div>
             </div>
             <div className="sr-only" aria-live="polite">Diurutkan menurut {LABEL_URUT[sortBy] || sortBy}, {sortDir === 'asc' ? 'naik' : 'turun'}. {filtered.length} UMKM.</div>
+            <div key={kunciEfek} className="muncul">
             {visible.map((u) => {
               const status = statusMap[u.id_umkm] || '-';
               const kelas = kelasMap[u.id_umkm] || {};
@@ -380,11 +383,12 @@ export default function AdminDashboard() {
                 </Link>
               );
             })}
+            </div>
           </div>
           {filtered.length === 0 && <div className="empty-state">Tidak ada UMKM yang cocok dengan filter ini.</div>}
         </div>
       ) : (
-        <div className="card-grid">
+        <div key={kunciEfek} className="card-grid muncul">
           {visible.map((u) => {
             const status = statusMap[u.id_umkm] || '-';
             const kelas = kelasMap[u.id_umkm] || {};
