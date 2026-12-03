@@ -28,7 +28,15 @@ Login sekarang pakai email + password per orang (bukan 1 password bersama). Cara
 1. Buka [supabase.com/dashboard](https://supabase.com/dashboard) → project **si-profil-lpb**
 2. Menu **Authentication** → **Users** → **Add user**
 3. Isi email & password Fasilitator tersebut → **Create user**
-4. Fasilitator itu langsung bisa login di `si-profil-lpb.vercel.app/admin/login`
+4. Salin **User UID** akun yang baru dibuat (klik user tersebut di daftar)
+5. Buka menu **SQL Editor**, jalankan (ganti UID & nama; role `admin` = bisa ubah data, `viewer` = hanya lihat):
+   ```sql
+   insert into public.profiles (id, nama, role)
+   values ('UID-USER-DI-SINI', 'Nama Fasilitator', 'admin');
+   ```
+6. Fasilitator itu sekarang bisa login di `si-profil-lpb.vercel.app/admin/login`
+
+> **Penting (keamanan):** akun tanpa baris di tabel `profiles` bisa login tetapi **tidak bisa melihat data apa pun**. Ini disengaja, supaya akun yang tidak terdaftar sebagai staf (misalnya hasil sign up publik) tidak bisa membaca data UMKM. Pastikan juga **Authentication → Sign In / Providers → "Allow new users to sign up"** dalam keadaan mati.
 
 Ulangi untuk tiap Fasilitator yang perlu akses.
 

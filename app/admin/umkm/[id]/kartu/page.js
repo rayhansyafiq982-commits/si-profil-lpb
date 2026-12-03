@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import QRCode from 'qrcode';
-import { supabase } from '../../../../../lib/supabase';
+import { supabase, UMKM_KOLOM, ambilAksesToken } from '../../../../../lib/supabase';
 import Icon from '../../../../../components/Icon';
 import MitraLogos from '../../../../../components/MitraLogos';
 
@@ -21,7 +21,7 @@ export default function KartuProfilPage() {
   async function load() {
     setLoading(true);
     const [u, l, p, k] = await Promise.all([
-      supabase.from('master_umkm').select('*').eq('id_umkm', id).single(),
+      supabase.from('master_umkm').select(UMKM_KOLOM).eq('id_umkm', id).single(),
       supabase.from('legalitas').select('*').eq('id_umkm', id),
       supabase.from('produk').select('*').eq('id_umkm', id),
       supabase.from('kelas_kemandirian').select('*').eq('id_umkm', id).eq('tahun', 2026),
@@ -33,8 +33,9 @@ export default function KartuProfilPage() {
     (k.data || []).forEach((row) => { kMap[row.jenis_penilai] = row.kelas; });
     setKelas(kMap);
 
-    if (u.data) {
-      const link = `${window.location.origin}/f/${u.data.id_umkm}/${u.data.akses_token}`;
+    const token = u.data ? await ambilAksesToken(u.data.id_umkm) : null;
+    if (u.data && token) {
+      const link = `${window.location.origin}/f/${u.data.id_umkm}/${token}`;
       const qr = await QRCode.toDataURL(link, { width: 200, margin: 1, color: { dark: '#0B3B3C', light: '#FFFFFF' } });
       setQrDataUrl(qr);
     }
