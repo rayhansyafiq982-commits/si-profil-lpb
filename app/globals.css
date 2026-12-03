@@ -1069,3 +1069,24 @@ main:focus { outline: none; }
   .kpi-chart { break-inside: avoid; }
   .kpi-subjudul { break-after: avoid; }
 }
+
+/* Cetak PDF: tiap bagian laporan mulai di halaman baru, baris & blok tidak terpotong */
+@media print {
+  html, body, .app-shell, .app-main, .app-content { background: #fff !important; }
+  .kpi-page .kpi-panel { break-before: page; break-inside: auto; }
+  .kpi-page .kpi-panel .panel-head { break-after: avoid; }
+  .kpi-page .tbl-wrap, .kpi-blok, .ib, .kr-summary { break-inside: avoid; }
+  .kpi-page table { break-inside: auto; }
+  .kpi-page thead { display: table-header-group; }
+  .kpi-page tfoot { display: table-row-group; }
+  .kpi-page tr, .kpi-page th, .kpi-page td { break-inside: avoid; }
+  .kr-footer { break-before: avoid; break-inside: avoid; }
+}
+@media print {
+  .ib-row { padding: 7px 0; }
+  .ib-legend { break-before: avoid; padding-top: 8px; }
+  .kpi-page .kpi-panel .panel-head { margin-bottom: 10px; }
+  .kpi-chart .line-chart { min-height: 0 !important; }
+  .kpi-chart svg { width: 100%; height: 46mm; }
+  .kpi-subjudul { margin-top: 12px; }
+}
