@@ -52,11 +52,13 @@ function hitungBaris(ind, rincian, manual) {
 }
 
 function TabelKpi({ judul, sub, baris, detail, adminMode, onManual, onPilih, pilihan, simpanManual }) {
+  const [ubah, setUbah] = useState(false);
+  const adaManual = baris.some((b) => RATA_RATA.has(b.kode));
   const skorTotal = baris.reduce((s, b) => s + b.skor, 0);
   const bobotTotal = baris.reduce((s, b) => s + Number(b.bobot || 0), 0);
   const sel = (b, i, v) => {
     if (RATA_RATA.has(b.kode)) {
-      if (adminMode) {
+      if (adminMode && ubah) {
         return (
           <input aria-label={`${b.nama} ${BULAN_PANJANG[i]}`} className="kpi-input" inputMode="decimal"
             defaultValue={v ? String(v).replace('.', ',') : ''} placeholder="0"
@@ -89,19 +91,27 @@ function TabelKpi({ judul, sub, baris, detail, adminMode, onManual, onPilih, pil
           <h2 id={`kpi-${judul}`}>Rincian bulanan KPI {judul}</h2>
           <p className="panel-sub">{sub}{onPilih && <span className="no-print"> Klik angka untuk melihat UMKM yang terhitung.</span>}</p>
         </div>
-        <div className="kpi-skor" aria-label={`Total achievement ${pct(skorTotal)}`}>
+<div className="kpi-proy-aksi">
+                  <div className="kpi-skor" aria-label={`Total achievement ${pct(skorTotal)}`}>
           <span>Total achievement</span>
           <strong className={skorTotal >= 1 ? 'ok' : skorTotal >= 0.8 ? 'warn' : 'bad'}>{pct(skorTotal)}</strong>
         </div>
+          {adminMode && adaManual && (
+            <button type="button" className={`${ubah ? 'btn-primary' : 'btn-secondary'} btn-sm no-print`} onClick={() => setUbah((u) => !u)} aria-pressed={ubah}>
+              {ubah ? <><Icon name="centang" size={16} /> Selesai</> : <><Icon name="pensil" size={16} /> Ubah nilai manual</>}
+            </button>
+          )}
+        </div>
       </div>
+      {ubah && <p className="kpi-catatan no-print">Isi QCD / transaksi online per bulan (0–100), lalu pindah kolom; tersimpan otomatis.</p>}
       <div className="tbl-wrap">
         <table className="tbl dense kpi-tbl">
           <thead>
             <tr>
-              <th scope="col">No</th><th scope="col">Indikator</th><th scope="col" className="num">Bobot</th>
-              <th scope="col" className="num">Target</th>
+              <th scope="col" className="c-no">No</th><th scope="col" className="c-nama">Indikator</th><th scope="col" className="num c-bobot">Bobot</th>
+              <th scope="col" className="num c-target">Target</th>
               {BULAN.map((m) => <th key={m} scope="col" className="num">{m}</th>)}
-              <th scope="col" className="num">Total</th><th scope="col" className="num">KPI</th>
+              <th scope="col" className="num c-total">Total</th><th scope="col" className="num c-kpi">KPI</th>
             </tr>
           </thead>
           <tbody>
@@ -134,9 +144,9 @@ function TabelKpi({ judul, sub, baris, detail, adminMode, onManual, onPilih, pil
             <table className="tbl dense kpi-tbl">
               <thead>
                 <tr>
-                  <th scope="col">No</th><th scope="col">Indikator</th><th scope="col" className="num">Target</th>
+                  <th scope="col" className="c-no">No</th><th scope="col" className="c-nama">Indikator</th><th scope="col" className="num c-target">Target</th>
                   {BULAN.map((m) => <th key={m} scope="col" className="num">{m}</th>)}
-                  <th scope="col" className="num">Total</th><th scope="col" className="num">% Ach</th>
+                  <th scope="col" className="num c-total">Total</th><th scope="col" className="num c-kpi">% Ach</th>
                 </tr>
               </thead>
               <tbody>
@@ -243,10 +253,10 @@ function ProyeksiKpi({ judul, tahun, baris, detail, proyeksi, adminMode, onSimpa
             <table className="tbl dense kpi-tbl">
               <thead>
                 <tr>
-                  <th scope="col">No</th><th scope="col">Indikator</th><th scope="col" className="num">Bobot</th>
-                  <th scope="col" className="num">Target</th>
+                  <th scope="col" className="c-no">No</th><th scope="col" className="c-nama">Indikator</th><th scope="col" className="num c-bobot">Bobot</th>
+                  <th scope="col" className="num c-target">Target</th>
                   {BULAN.map((m) => <th key={m} scope="col" className="num">{m}</th>)}
-                  <th scope="col" className="num">Total</th><th scope="col" className="num">KPI</th>
+                  <th scope="col" className="num c-total">Total</th><th scope="col" className="num c-kpi">KPI</th>
                 </tr>
               </thead>
               <tbody>
@@ -293,7 +303,7 @@ function ProyeksiKpi({ judul, tahun, baris, detail, proyeksi, adminMode, onSimpa
             <table className="tbl dense kpi-tbl kpi-banding">
               <thead>
                 <tr>
-                  <th scope="col">Progress KPI</th>
+                  <th scope="col" className="c-nama">Progress KPI</th>
                   {BULAN.map((m) => <th key={m} scope="col" className="num">{m}</th>)}
                 </tr>
               </thead>
@@ -615,7 +625,7 @@ export default function KpiPage() {
             return (
               <div key={lap} className="tbl-wrap" style={{ marginBottom: 12 }}>
                 <table className="tbl dense">
-                  <thead><tr><th scope="col">{lap}</th><th scope="col">Indikator</th><th scope="col" className="num">Bobot (%)</th><th scope="col" className="num">Target</th></tr></thead>
+                  <thead><tr><th scope="col">{lap}</th><th scope="col">Indikator</th><th scope="col" className="num">Bobot (%)</th><th scope="col" className="num c-target">Target</th></tr></thead>
                   <tbody>
                     {rows.map((i) => (
                       <tr key={i.id}>

@@ -33,6 +33,17 @@ export default function AdminLayout({ children }) {
   const [role, setRole] = useState(null);
   const [namaProfil, setNamaProfil] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
+  // Menu samping bisa diciutkan jadi ikon saja (layar lebar); pilihan diingat di browser ini.
+  const [ciut, setCiut] = useState(false);
+  useEffect(() => {
+    try { setCiut(localStorage.getItem('sidebar-ciut') === '1'); } catch {}
+  }, []);
+  function toggleCiut() {
+    setCiut((v) => {
+      try { localStorage.setItem('sidebar-ciut', v ? '0' : '1'); } catch {}
+      return !v;
+    });
+  }
 
   useEffect(() => {
     if (pathname === '/admin/login') { setChecking(false); return; }
@@ -79,7 +90,7 @@ export default function AdminLayout({ children }) {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${ciut ? 'side-ciut' : ''}`}>
       <a href="#isi" className="skip-link no-print">Lewati ke isi</a>
       {/* Top bar khusus layar kecil */}
       <div className="no-print app-topbar">
@@ -91,20 +102,26 @@ export default function AdminLayout({ children }) {
       <aside className={`no-print app-sidebar ${menuOpen ? 'open' : ''}`}>
         <div className="side-brand">
           <img src="/logo-master.png" alt="Logo LPB" />
-          <div>
+          <div className="side-brand-teks">
             <div className="side-brand-name">SI-PROFIL</div>
             <div className="side-brand-sub">{isViewer ? 'Portal CSR PAMA' : 'Dashboard Fasilitator'}</div>
           </div>
         </div>
+        <button type="button" className="side-ciut-btn" onClick={toggleCiut} aria-pressed={ciut}
+          aria-label={ciut ? 'Tampilkan menu' : 'Sembunyikan menu'} title={ciut ? 'Tampilkan menu' : 'Sembunyikan menu'}>
+          <Icon name={ciut ? 'chevron' : 'kembali'} size={16} />
+          <span className="side-label">Sembunyikan menu</span>
+        </button>
 
         {MENU.map((g) => (
           <div key={g.grup}>
             <div className="side-group">{g.grup}</div>
             <nav className="side-nav">
               {g.items.map((item) => (
-                <Link key={item.href} href={item.href} className={`side-link ${aktif(item) ? 'active' : ''}`} aria-current={aktif(item) ? 'page' : undefined}>
+                <Link key={item.href} href={item.href} className={`side-link ${aktif(item) ? 'active' : ''}`} aria-current={aktif(item) ? 'page' : undefined}
+                  title={ciut ? item.label : undefined} aria-label={ciut ? item.label : undefined}>
                   <Icon name={item.icon} size={18} />
-                  {item.label}
+                  <span className="side-label">{item.label}</span>
                 </Link>
               ))}
             </nav>
@@ -113,7 +130,7 @@ export default function AdminLayout({ children }) {
 
         <div style={{ flex: 1 }} />
 
-        {isViewer && <div className="side-viewer"><Icon name="mata" size={15} /> Akses lihat saja</div>}
+        {isViewer && <div className="side-viewer" title="Akses lihat saja"><Icon name="mata" size={15} /> <span className="side-label">Akses lihat saja</span></div>}
 
         <div className="side-user">
           <div className="side-avatar">{inisial}</div>
@@ -122,7 +139,7 @@ export default function AdminLayout({ children }) {
             <div className="side-user-mail">{user?.email}</div>
           </div>
         </div>
-        <button className="side-logout" onClick={logout}><Icon name="keluar" size={16} /> Keluar</button>
+        <button className="side-logout" onClick={logout} title={ciut ? 'Keluar' : undefined} aria-label={ciut ? 'Keluar' : undefined}><Icon name="keluar" size={16} /> <span className="side-label">Keluar</span></button>
       </aside>
 
       <div className="app-main">
