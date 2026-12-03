@@ -406,7 +406,7 @@ export default function UmkmDetail() {
               <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginBottom: 8 }}>
                 Link permanen untuk <strong>{umkm.nama_umkm}</strong> update data sendiri — tidak bergantung nomor HP, tidak akan berubah meski nomor HP mereka ganti.
               </div>
-              <div style={{ background: 'var(--cream)', padding: '10px 12px', borderRadius: 8, fontSize: 11.5, wordBreak: 'break-all', fontFamily: 'JetBrains Mono, monospace', marginBottom: 8 }}>
+              <div style={{ background: 'var(--cream)', padding: '10px 12px', borderRadius: 8, fontSize: 11.5, wordBreak: 'break-all', fontFamily: 'var(--font-mono), ui-monospace, monospace', marginBottom: 8 }}>
                 {linkPribadi}
               </div>
               <button className="btn-primary" style={{ fontSize: 12.5, padding: '9px 14px' }} onClick={() => navigator.clipboard.writeText(linkPribadi)}><Icon name="salin" size={15} /> Salin link</button>

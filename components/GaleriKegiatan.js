@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, useEffect, useCallback } from 'react';
+import Ms from './Ms';
 
 // Foto dokumentasi kegiatan 2026 dari Google Drive LPB, dipilih per sektor.
 // Sudah dikonversi ke WebP dan data lokasi (GPS/EXIF) sudah dihapus.
@@ -86,9 +87,9 @@ export default function GaleriKegiatan() {
           </figure>
         )}
         <div className="lb-nav">
-          <button type="button" onClick={() => geser(-1)} aria-label="Foto sebelumnya"><span className="ms" aria-hidden="true">arrow_back</span></button>
-          <button type="button" onClick={() => geser(1)} aria-label="Foto berikutnya"><span className="ms" aria-hidden="true">arrow_forward</span></button>
-          <button type="button" className="lb-tutup" onClick={tutup}><span className="ms" aria-hidden="true">close</span> Tutup</button>
+          <button type="button" onClick={() => geser(-1)} aria-label="Foto sebelumnya"><Ms name="arrow_back" /></button>
+          <button type="button" onClick={() => geser(1)} aria-label="Foto berikutnya"><Ms name="arrow_forward" /></button>
+          <button type="button" className="lb-tutup" onClick={tutup}><Ms name="close" /> Tutup</button>
         </div>
       </dialog>
     </>

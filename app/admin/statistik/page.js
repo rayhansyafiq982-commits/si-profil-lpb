@@ -36,7 +36,7 @@ function BarRow({ label, value, max, color }) {
       <div style={{ flex: 1, background: 'var(--line)', borderRadius: 6, height: 14, overflow: 'hidden' }}>
         <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: 6 }} />
       </div>
-      <span style={{ width: 34, textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', fontSize: 11.5, color: 'var(--ink-soft)' }}>{value}</span>
+      <span style={{ width: 34, textAlign: 'right', fontFamily: 'var(--font-mono), ui-monospace, monospace', fontSize: 11.5, color: 'var(--ink-soft)' }}>{value}</span>
     </div>
   );
 }

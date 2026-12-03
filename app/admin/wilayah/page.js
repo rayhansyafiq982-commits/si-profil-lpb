@@ -68,7 +68,7 @@ export default function RekapWilayah() {
 
       <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
         <div style={{ minWidth: 700 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '22% 12% 12% 18% 18% 18%', gap: 8, padding: '12px 16px', fontFamily: 'JetBrains Mono, monospace', fontSize: 10, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--ink-soft)', borderBottom: '1.4px solid var(--line)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '22% 12% 12% 18% 18% 18%', gap: 8, padding: '12px 16px', fontFamily: 'var(--font-mono), ui-monospace, monospace', fontSize: 10, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--ink-soft)', borderBottom: '1.4px solid var(--line)' }}>
             <div>Wilayah</div><div>Total UMKM</div><div>Aktif</div><div>Rata-rata Omzet Terakhir</div><div>Kelas Terbanyak</div><div>Distribusi Kelas</div>
           </div>
           {rekap.map((r) => {
