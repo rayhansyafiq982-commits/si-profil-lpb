@@ -236,7 +236,7 @@ export default function ProgramManagement() {
               const items = rencanaTahunIni.filter((r) => r.kategori === kat);
               if (items.length === 0) return null;
               return (
-                <div key={kat}>
+                <div key={kat} style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--teal-900)', textTransform: 'uppercase', letterSpacing: '0.03em', marginBottom: 6 }}>{kat} ({items.length})</div>
                   {items.map((r) => (
                     <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '7px 0', borderTop: '1px solid var(--line)' }}>
@@ -276,17 +276,17 @@ export default function ProgramManagement() {
         <div className="card" style={{ marginBottom: 20 }}>
           <h4 style={{ fontSize: 15, marginBottom: 4 }}>Program direncanakan — belum terlaksana</h4>
           <p style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 12 }}>Checklist program yang sudah direncanakan tapi belum ada pesertanya. Klik "Tandai Terlaksana" begitu program benar-benar berjalan, lalu pilih UMKM yang ikut.</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px 28px' }}>
             {KATEGORI_PROGRAM.concat(['Lainnya']).map((kat) => {
               const items = rencanaTahunIni.filter((r) => r.kategori === kat && r.status === 'Belum Terlaksana');
               if (items.length === 0) return null;
               return (
-                <div key={kat}>
+                <div key={kat} style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-soft)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>{kat}</div>
                   {items.map((r) => (
-                    <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '7px 0', borderTop: '1px solid var(--line)' }}>
-                      <span style={{ fontSize: 12.5 }}>{r.nama_program}</span>
-                      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <div key={r.id} style={{ padding: '9px 0', borderTop: '1px solid var(--line)' }}>
+                      <div style={{ fontSize: 13, lineHeight: 1.4, overflowWrap: 'anywhere', marginBottom: 6 }}>{r.nama_program}</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
                         <button className="btn-ghost btn-sm" onClick={() => bukaForm(r)}>Tandai terlaksana</button>
                         <button type="button" className="btn-danger-link" onClick={() => hapusRencana(r.id)} disabled={hapusRencanaId === r.id} aria-label={`Hapus rencana ${r.nama_program}`}>Hapus</button>
                       </div>
