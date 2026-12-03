@@ -22,6 +22,7 @@ export default function ProgramManagement() {
   const [formKategori, setFormKategori] = useState('Pelatihan');
   const [formNama, setFormNama] = useState('');
   const [formTanggal, setFormTanggal] = useState('');
+  const [formSelesai, setFormSelesai] = useState('');
   const [formTahun, setFormTahun] = useState(2026);
   const [cariUmkm, setCariUmkm] = useState('');
   const [dipilih, setDipilih] = useState(new Set());
@@ -145,6 +146,7 @@ export default function ProgramManagement() {
     setFormKategori(rencana ? rencana.kategori : 'Pelatihan');
     setFormNama(rencana ? rencana.nama_program : '');
     setFormTanggal('');
+    setFormSelesai('');
     setFormTahun(rencana ? rencana.tahun : tahunPilih);
     setCariUmkm('');
     setDipilih(new Set());
@@ -162,14 +164,15 @@ export default function ProgramManagement() {
     const e = {};
     if (!formTahun || formTahun < 1990 || formTahun > new Date().getFullYear() + 2) e.tahun = 'Tulis tahun 4 angka, mis. 2026.';
     if (!formNama.trim()) e.nama = 'Tulis nama program, mis. "Pelatihan Digital Marketing Dasar".';
+    if (formSelesai && formTanggal && formSelesai < formTanggal) e.selesai = 'Tanggal selesai tidak boleh sebelum tanggal mulai.';
     if (dipilih.size === 0) e.peserta = 'Centang minimal satu UMKM yang ikut.';
     setFormErr(e);
-    if (fokusGalatPertama(e, ['tahun', 'nama', 'peserta'], 'pf-')) return;
+    if (fokusGalatPertama(e, ['tahun', 'nama', 'selesai', 'peserta'], 'pf-')) return;
     setSaving(true);
     setSaveErr('');
     const rows = Array.from(dipilih).map((id_umkm) => ({
       id_umkm, kategori: formKategori, nama_program: formNama.trim(),
-      tahun: formTahun, tanggal: formTanggal || null, sumber: 'Fasilitator',
+      tahun: formTahun, tanggal: formTanggal || null, tanggal_selesai: formSelesai || null, sumber: 'Fasilitator',
     }));
     const { error } = await supabase.from('program_aktivitas').insert(rows);
     if (error) { setSaveErr(pesanGagal(error)); setSaving(false); return; }
@@ -356,15 +359,20 @@ export default function ProgramManagement() {
             <AField id="pf-nama" label="Nama program" error={formErr.nama}>
               {(a) => <input {...a} value={formNama} onChange={(e) => { setFormNama(e.target.value); if (formErr.nama && e.target.value.trim()) setFormErr({ ...formErr, nama: undefined }); }} placeholder="mis. Pelatihan Digital Marketing Dasar" />}
             </AField>
-            <AField id="pf-tanggal" label="Tanggal" optional>
-              {(a) => (
-                <input {...a} type="date" value={formTanggal} onChange={(e) => {
-                  const tgl = e.target.value;
-                  setFormTanggal(tgl);
-                  if (tgl) setFormTahun(parseInt(tgl.slice(0, 4), 10));
-                }} />
-              )}
-            </AField>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+              <AField id="pf-tanggal" label="Tanggal mulai" optional>
+                {(a) => (
+                  <input {...a} type="date" value={formTanggal} onChange={(e) => {
+                    const tgl = e.target.value;
+                    setFormTanggal(tgl);
+                    if (tgl) setFormTahun(parseInt(tgl.slice(0, 4), 10));
+                  }} />
+                )}
+              </AField>
+              <AField id="pf-selesai" label="Tanggal selesai" optional hint="KPI dihitung di bulan ini" error={formErr.selesai}>
+                {(a) => <input {...a} type="date" min={formTanggal || undefined} value={formSelesai} onChange={(e) => { setFormSelesai(e.target.value); if (formErr.selesai) setFormErr({ ...formErr, selesai: undefined }); }} />}
+              </AField>
+            </div>
 
             <fieldset className="field" style={{ border: 0, padding: 0, margin: '0 0 16px' }} aria-describedby={formErr.peserta ? 'pf-peserta-err' : undefined}>
               <legend style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--teal-900)', marginBottom: 6, padding: 0 }}>UMKM yang ikut ({dipilih.size} dipilih)</legend>
