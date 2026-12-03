@@ -570,6 +570,8 @@ export default function KpiPage() {
 
   return (
     <div className={`page kpi-page ${presentasi ? 'kpi-presentasi' : ''}`}>
+      {/* Tabel KPI lebar: cetak landscape hanya di halaman ini (aturan @page global berlaku ke semua halaman). */}
+      <style>{'@media print { @page { size: A4 landscape; margin: 12mm; } }'}</style>
       <header className="kr-cover">
         <div className="kr-cover-brand">
           <img src="/logo-master.png" alt="" width={48} height={48} />
