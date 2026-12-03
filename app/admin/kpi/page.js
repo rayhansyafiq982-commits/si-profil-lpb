@@ -87,7 +87,7 @@ function TabelKpi({ judul, sub, baris, detail, adminMode, onManual, onPilih, pil
       <div className="panel-head">
         <div>
           <h2 id={`kpi-${judul}`}>Rincian bulanan KPI {judul}</h2>
-          <p className="panel-sub">{sub}</p>
+          <p className="panel-sub">{sub}{onPilih && <span className="no-print"> Klik angka untuk melihat UMKM yang terhitung.</span>}</p>
         </div>
         <div className="kpi-skor" aria-label={`Total achievement ${pct(skorTotal)}`}>
           <span>Total achievement</span>
@@ -128,6 +128,7 @@ function TabelKpi({ judul, sub, baris, detail, adminMode, onManual, onPilih, pil
       </div>
       {detail && detail.length > 0 && (
         <>
+          <div className="kpi-blok">
           <h3 className="kpi-subjudul">Detail UMKM Aktif</h3>
           <div className="tbl-wrap">
             <table className="tbl dense kpi-tbl">
@@ -151,6 +152,7 @@ function TabelKpi({ judul, sub, baris, detail, adminMode, onManual, onPilih, pil
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         </>
       )}
@@ -277,6 +279,7 @@ function ProyeksiKpi({ judul, tahun, baris, detail, proyeksi, adminMode, onSimpa
             </table>
           </div>
 
+          <div className="kpi-blok">
           <h3 className="kpi-subjudul">Progress kumulatif: proyeksi vs realisasi</h3>
           <div className="kpi-chart">
             <Legend items={[{ label: 'Proyeksi (rencana)', color: 'var(--plan)' }, { label: 'Realisasi', color: 'var(--accent)' }]} />
@@ -313,6 +316,7 @@ function ProyeksiKpi({ judul, tahun, baris, detail, proyeksi, adminMode, onSimpa
                 </tr>
               </tbody>
             </table>
+          </div>
           </div>
         </>
       )}
@@ -659,7 +663,7 @@ export default function KpiPage() {
             </div>
             <IndikatorBars rows={[...ringkas.ydba.rows, ...ringkas.ydba.rowsDetail]} bulanKini={bulanKini} />
           </section>
-          <TabelKpi judul="YDBA" sub={`Sumber: KPI Report YDBA.${presentasi ? '' : ' Klik angka untuk melihat UMKM yang terhitung.'}`}
+          <TabelKpi judul="YDBA" sub="Sumber: KPI Report YDBA."
             baris={laporan.ydba} detail={laporan.ydbaDetail} adminMode={edit} onManual={simpanManual} onPilih={presentasi ? null : pilih} pilihan={pilihan} />
           <ProyeksiKpi judul="YDBA" tahun={tahun} baris={laporan.ydba} detail={laporan.ydbaDetail} proyeksi={proyeksi} adminMode={edit} onSimpan={simpanProyeksi} />
 
@@ -672,7 +676,7 @@ export default function KpiPage() {
             </div>
             <IndikatorBars rows={ringkas.pama.rows} bulanKini={bulanKini} />
           </section>
-          <TabelKpi judul="PAMA" sub={`Sumber: Laporan Pencapaian KPI PAMA.${presentasi ? '' : ' Klik angka untuk melihat UMKM yang terhitung.'}`}
+          <TabelKpi judul="PAMA" sub="Sumber: Laporan Pencapaian KPI PAMA."
             baris={laporan.pama} adminMode={edit} onManual={simpanManual} onPilih={presentasi ? null : pilih} pilihan={pilihan} />
           <ProyeksiKpi judul="PAMA" tahun={tahun} baris={laporan.pama} proyeksi={proyeksi} adminMode={edit} onSimpan={simpanProyeksi} />
 
