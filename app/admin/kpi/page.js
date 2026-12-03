@@ -151,6 +151,151 @@ function TabelKpi({ judul, sub, baris, detail, adminMode, onManual, onPilih, pil
   );
 }
 
+// Nilai sampai bulan ke-m (indeks 0..11): jumlah untuk indikator hitungan, rata-rata bulan > 0 untuk QCD & transaksi online.
+function nilaiSampai(kode, arr, m) {
+  const s = arr.slice(0, m + 1);
+  if (RATA_RATA.has(kode)) {
+    const isi = s.filter((v) => v > 0);
+    return isi.length ? isi.reduce((a, v) => a + v, 0) / isi.length : 0;
+  }
+  return s.reduce((a, v) => a + v, 0);
+}
+const skorKumulatif = (ind, arr, m) => Math.min(nilaiSampai(ind.kode, arr, m) / Number(ind.target), BATAS) * Number(ind.bobot || 0);
+
+function ProyeksiKpi({ judul, tahun, baris, detail, proyeksi, adminMode, onSimpan }) {
+  const [ubah, setUbah] = useState(false);
+  const rencana = (ind) => {
+    const arr = Array(12).fill(0);
+    proyeksi.filter((p) => p.id_indikator === ind.id).forEach((p) => { arr[p.bulan - 1] = Number(p.nilai); });
+    return arr;
+  };
+  const rows = baris.map((b) => {
+    const arr = rencana(b);
+    const total = nilaiSampai(b.kode, arr, 11);
+    return { ...b, rencana: arr, totalRencana: total, skorRencana: Math.min(total / Number(b.target), BATAS) * Number(b.bobot || 0) };
+  });
+  const rowsDetail = (detail || []).map((b) => {
+    const arr = rencana(b);
+    const total = nilaiSampai(b.kode, arr, 11);
+    return { ...b, rencana: arr, totalRencana: total, capaiRencana: total / Number(b.target) };
+  });
+  const kosong = rows.every((r) => r.totalRencana === 0) && rowsDetail.every((r) => r.totalRencana === 0);
+  const bulanTerakhir = tahun < TAHUN_INI ? 11 : tahun > TAHUN_INI ? -1 : new Date().getMonth();
+  const proyKum = BULAN.map((_, m) => rows.reduce((a, r) => a + skorKumulatif(r, r.rencana, m), 0));
+  const realKum = BULAN.map((_, m) => (m <= bulanTerakhir ? rows.reduce((a, r) => a + skorKumulatif(r, r.bulan, m), 0) : null));
+  const totalRencana = rows.reduce((a, r) => a + r.skorRencana, 0);
+
+  const sel = (r, i) => {
+    const v = r.rencana[i];
+    if (ubah) {
+      return (
+        <input key={`${r.id}-${i}-${v}`} className="kpi-input" inputMode="decimal" aria-label={`Proyeksi ${r.nama} ${BULAN_PANJANG[i]}`}
+          defaultValue={v ? String(v).replace('.', ',') : ''} placeholder="–"
+          onBlur={(e) => onSimpan(r, i + 1, e.target.value, e.target)} />
+      );
+    }
+    return v ? nilaiTeks(v, r.satuan) : <span className="kpi-nol">–</span>;
+  };
+
+  return (
+    <section className="panel kpi-panel" aria-labelledby={`proy-${judul}`}>
+      <div className="panel-head">
+        <div>
+          <h2 id={`proy-${judul}`}>Proyeksi progress KPI {judul}</h2>
+          <p className="panel-sub">Rencana capaian per bulan (input LPB), dibandingkan dengan realisasi kumulatif.</p>
+        </div>
+        <div className="kpi-proy-aksi">
+          <div className="kpi-skor" aria-label={`Proyeksi akhir tahun ${pct(totalRencana)}`}>
+            <span>Proyeksi akhir tahun</span>
+            <strong className="plan">{pct(totalRencana)}</strong>
+          </div>
+          {adminMode && (
+            <button type="button" className={`${ubah ? 'btn-primary' : 'btn-secondary'} btn-sm no-print`} onClick={() => setUbah((u) => !u)} aria-pressed={ubah}>
+              {ubah ? <><Icon name="centang" size={16} /> Selesai</> : <><Icon name="pensil" size={16} /> Ubah proyeksi</>}
+            </button>
+          )}
+        </div>
+      </div>
+      {ubah && <p className="kpi-catatan no-print">Ketik angka lalu pindah kolom; tersimpan otomatis. Kosongkan untuk menghapus.</p>}
+      {kosong && !ubah ? (
+        <div className="empty-state">Proyeksi {judul} {tahun} belum diisi.{adminMode ? ' Pilih "Ubah proyeksi" untuk mengisinya.' : ''}</div>
+      ) : (
+        <>
+          <div className="tbl-wrap">
+            <table className="tbl dense kpi-tbl">
+              <thead>
+                <tr>
+                  <th scope="col">No</th><th scope="col">Indikator</th><th scope="col" className="num">Bobot</th>
+                  <th scope="col" className="num">Target</th>
+                  {BULAN.map((m) => <th key={m} scope="col" className="num">{m}</th>)}
+                  <th scope="col" className="num">Total</th><th scope="col" className="num">KPI</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.nomor}</td>
+                    <th scope="row" className="kpi-nama">{r.nama}</th>
+                    <td className="num">{bobotTeks(r.bobot)}</td>
+                    <td className="num">{nilaiTeks(r.target, r.satuan)} <span className="kpi-satuan">{r.satuan}</span></td>
+                    {BULAN.map((_, i) => <td key={i} className="num">{sel(r, i)}</td>)}
+                    <td className="num kpi-total">{nilaiTeks(r.totalRencana, r.satuan)}</td>
+                    <td className="num"><span className="kpi-pct plan">{pct(r.skorRencana)}</span></td>
+                  </tr>
+                ))}
+                {rowsDetail.length > 0 && (
+                  <tr className="kpi-sub-row"><th scope="rowgroup" colSpan={18}>Detail UMKM Aktif</th></tr>
+                )}
+                {rowsDetail.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.nomor}</td>
+                    <th scope="row" className="kpi-nama">{r.nama}</th>
+                    <td className="num"><span className="kpi-nol">–</span></td>
+                    <td className="num">{angka(r.target)} <span className="kpi-satuan">{r.satuan}</span></td>
+                    {BULAN.map((_, i) => <td key={i} className="num">{sel(r, i)}</td>)}
+                    <td className="num kpi-total">{angka(r.totalRencana)}</td>
+                    <td className="num"><span className="kpi-pct plan">{pct(r.capaiRencana)}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <h3 className="kpi-subjudul">Progress kumulatif: proyeksi vs realisasi</h3>
+          <div className="tbl-wrap">
+            <table className="tbl dense kpi-tbl kpi-banding">
+              <thead>
+                <tr>
+                  <th scope="col">Progress KPI</th>
+                  {BULAN.map((m) => <th key={m} scope="col" className="num">{m}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row" className="kpi-nama"><span className="kpi-dot plan" aria-hidden="true" />Proyeksi</th>
+                  {proyKum.map((v, i) => <td key={i} className="num">{pct(v)}</td>)}
+                </tr>
+                <tr>
+                  <th scope="row" className="kpi-nama"><span className="kpi-dot real" aria-hidden="true" />Realisasi</th>
+                  {realKum.map((v, i) => <td key={i} className="num">{v == null ? <span className="kpi-nol">–</span> : <strong>{pct(v)}</strong>}</td>)}
+                </tr>
+                <tr>
+                  <th scope="row" className="kpi-nama">Selisih</th>
+                  {realKum.map((v, i) => {
+                    if (v == null) return <td key={i} className="num"><span className="kpi-nol">–</span></td>;
+                    const d = v - proyKum[i];
+                    return <td key={i} className="num"><span className={`kpi-pct ${d >= 0 ? 'ok' : 'bad'}`}>{d >= 0 ? '+' : '−'}{pct(Math.abs(d))}</span></td>;
+                  })}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function KpiPage() {
   const { isAdmin } = useRole();
   const [tahun, setTahun] = useState(TAHUN_INI);
@@ -158,6 +303,7 @@ export default function KpiPage() {
   const [indikator, setIndikator] = useState([]);
   const [rincian, setRincian] = useState([]);
   const [manual, setManual] = useState([]);
+  const [proyeksi, setProyeksi] = useState([]);
   const [kenaikan, setKenaikan] = useState([]);
   const [umkm, setUmkm] = useState([]);
   const [memuat, setMemuat] = useState(true);
@@ -185,6 +331,10 @@ export default function KpiPage() {
     ]);
     const gagal = ind.error || rin.error || man.error || ken.error;
     if (gagal) { setError('Data KPI tidak bisa dimuat. Coba muat ulang halaman.'); setMemuat(false); return; }
+    const ids = (ind.data || []).map((i) => i.id);
+    const proy = ids.length ? await supabase.from('kpi_proyeksi').select('id_indikator, bulan, nilai').in('id_indikator', ids) : { data: [] };
+    if (proy.error) { setError('Data KPI tidak bisa dimuat. Coba muat ulang halaman.'); setMemuat(false); return; }
+    setProyeksi(proy.data || []);
     setIndikator(ind.data || []);
     setRincian(rin.data || []);
     setManual(man.data || []);
@@ -249,6 +399,32 @@ export default function KpiPage() {
     if (e) { setPesan('Nilai gagal disimpan. Coba lagi.'); return; }
     setManual((m) => [...m.filter((x) => !(x.kode === kode && x.bulan === bulan)), { kode, bulan, nilai: n }]);
     setPesan(`${NAMA_KODE[kode]} ${BULAN_PANJANG[bulan - 1]} tersimpan: ${nilaiTeks(n, '%')}.`);
+  }
+
+  async function simpanProyeksi(ind, bulan, teks, el) {
+    const bersih = String(teks).trim().replace(',', '.');
+    const lama = proyeksi.find((p) => p.id_indikator === ind.id && p.bulan === bulan);
+    const label = `Proyeksi ${ind.nama} ${BULAN_PANJANG[bulan - 1]}`;
+    if (bersih === '' || Number(bersih) === 0) {
+      if (!lama) return;
+      const { error: e } = await supabase.from('kpi_proyeksi').delete().match({ id_indikator: ind.id, bulan });
+      if (e) { setPesan(`${label} gagal dihapus. Coba lagi.`); return; }
+      setProyeksi((p) => p.filter((x) => !(x.id_indikator === ind.id && x.bulan === bulan)));
+      setPesan(`${label} dikosongkan.`);
+      return;
+    }
+    const n = Number(bersih);
+    const maks = ind.satuan === '%' ? 100 : 10000;
+    if (!isFinite(n) || n < 0 || n > maks) {
+      setPesan(`Isi ${label} dengan angka 0 sampai ${angka(maks)}.`);
+      if (el) { el.value = lama ? String(lama.nilai).replace('.', ',') : ''; el.focus(); }
+      return;
+    }
+    if (lama && Number(lama.nilai) === n) return;
+    const { error: e } = await supabase.from('kpi_proyeksi').upsert({ id_indikator: ind.id, bulan, nilai: n, diubah: new Date().toISOString() });
+    if (e) { setPesan(`${label} gagal disimpan. Coba lagi.`); return; }
+    setProyeksi((p) => [...p.filter((x) => !(x.id_indikator === ind.id && x.bulan === bulan)), { id_indikator: ind.id, bulan, nilai: n }]);
+    setPesan(`${label} tersimpan: ${nilaiTeks(n, ind.satuan)}.`);
   }
 
   function mulaiAturTarget() {
@@ -405,8 +581,10 @@ export default function KpiPage() {
         <>
           <TabelKpi judul="YDBA" sub="Sumber: KPI Report YDBA. Klik angka untuk melihat UMKM yang terhitung."
             baris={laporan.ydba} detail={laporan.ydbaDetail} adminMode={isAdmin} onManual={simpanManual} onPilih={pilih} pilihan={pilihan} />
+          <ProyeksiKpi judul="YDBA" tahun={tahun} baris={laporan.ydba} detail={laporan.ydbaDetail} proyeksi={proyeksi} adminMode={isAdmin} onSimpan={simpanProyeksi} />
           <TabelKpi judul="PAMA" sub="Sumber: Laporan Pencapaian KPI PAMA. Klik angka untuk melihat UMKM yang terhitung."
             baris={laporan.pama} adminMode={isAdmin} onManual={simpanManual} onPilih={pilih} pilihan={pilihan} />
+          <ProyeksiKpi judul="PAMA" tahun={tahun} baris={laporan.pama} proyeksi={proyeksi} adminMode={isAdmin} onSimpan={simpanProyeksi} />
 
           {pilihan && (
             <section id="kpi-rincian" className="panel" aria-labelledby="kpi-rincian-judul">
@@ -529,6 +707,7 @@ export default function KpiPage() {
               <li><strong>UMKM Baru:</strong> UMKM dengan tahun bergabung {tahun}, di bulan tanggal bergabungnya.</li>
               <li><strong>Naik Kelas &amp; Mandiri:</strong> dari catatan approval di atas, sekali per UMKM per penilai.</li>
               <li><strong>QCD &amp; Transaksi Online:</strong> diisi manual per bulan; totalnya rata-rata bulan yang terisi.</li>
+              <li><strong>Proyeksi progress:</strong> rencana per bulan dari LPB. Progress kumulatif bulan X = jumlah KPI semua baris dihitung dari Januari sampai bulan X (QCD &amp; transaksi online memakai rata-rata), lalu dibandingkan dengan realisasi.</li>
               <li><strong>KPI tiap baris</strong> = (total ÷ target, maksimal 125%) × bobot. Total achievement = jumlah KPI semua baris.</li>
             </ul>
           </details>
