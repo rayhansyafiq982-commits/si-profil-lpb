@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useRole } from '../../../lib/RoleContext';
-import { BULAN, BULAN_PANJANG, angka, rupiah, rupiahRingkas } from '../../../lib/format';
+import { BULAN, BULAN_PANJANG, angka, rupiah } from '../../../lib/format';
 import Icon from '../../../components/Icon';
 import { AField, FormAlert, pesanGagal, useEscape, fokusGalatPertama } from '../../../components/AdminForm';
 
@@ -426,18 +426,16 @@ export default function PicaPage() {
       </section>
 
       {modeProgram ? (
-        <div className="stat-grid four pica-stat">
+        <div className="stat-grid pica-stat">
           <div className="stat"><div className="stat-label">Program</div><div className="stat-value">{angka(ringkasProgram.total)}</div><div className="stat-sub">{angka(ringkasProgram.kunjungan)} kunjungan/kegiatan</div></div>
           <div className="stat"><div className="stat-label">Selesai</div><div className="stat-value" style={{ color: 'var(--good)' }}>{angka(ringkasProgram.selesai)}</div><div className="stat-sub">Menurut status kunjungan terakhir</div></div>
           <div className="stat"><div className="stat-label">Masih berjalan</div><div className="stat-value" style={{ color: '#8a4f14' }}>{angka(ringkasProgram.berjalan)}</div><div className="stat-sub">{ringkasProgram.adaProblem} program punya problem tercatat</div></div>
-          <div className="stat"><div className="stat-label">Total sisa budget</div><div className="stat-value">{rupiahRingkas(ringkasProgram.budget)}</div><div className="stat-sub">Dari {ringkasProgram.adaBudget} kunjungan yang mencatat angka</div></div>
         </div>
       ) : (
-        <div className="stat-grid four pica-stat">
+        <div className="stat-grid pica-stat">
           <div className="stat"><div className="stat-label">PICA {judulPeriode.toLowerCase()}</div><div className="stat-value">{angka(ringkas.total)}</div><div className="stat-sub">{ringkas.adaProblem} dengan problem tercatat</div></div>
           <div className="stat"><div className="stat-label">Selesai</div><div className="stat-value" style={{ color: 'var(--good)' }}>{angka(ringkas.Done)}</div><div className="stat-sub">{ringkas.total ? Math.round((ringkas.Done / ringkas.total) * 100) : 0}% dari PICA yang tampil</div></div>
           <div className="stat"><div className="stat-label">Masih berjalan</div><div className="stat-value" style={{ color: '#8a4f14' }}>{angka(ringkas['Working on it'] + ringkas.Stuck)}</div><div className="stat-sub">{ringkas.Stuck ? `${ringkas.Stuck} terkendala` : 'Tidak ada yang terkendala'}</div></div>
-          <div className="stat"><div className="stat-label">Total sisa budget</div><div className="stat-value">{rupiahRingkas(ringkas.budget)}</div><div className="stat-sub">Dari {ringkas.adaBudget} kegiatan yang mencatat angka</div></div>
         </div>
       )}
 
@@ -505,8 +503,8 @@ export default function PicaPage() {
           judul={modeProgram ? `Rangkuman per program · ${judulPeriode} ${tahun}` : `${judulPeriode === 'Semua bulan' ? `Januari – Desember` : judulPeriode} ${tahun}`}
           sampulJudul={modeProgram ? 'Rangkuman PICA per Program' : 'Problem Identification & Corrective Action'}
           angkaSampul={modeProgram
-            ? [[ringkasProgram.total, 'Program'], [ringkasProgram.kunjungan, 'Kunjungan'], [ringkasProgram.berjalan, 'Masih berjalan'], [rupiahRingkas(ringkasProgram.budget), 'Total sisa budget']]
-            : [[ringkas.total, 'PICA'], [ringkas.Done, 'Selesai'], [ringkas['Working on it'] + ringkas.Stuck, 'Masih berjalan'], [rupiahRingkas(ringkas.budget), 'Total sisa budget']]}
+            ? [[ringkasProgram.total, 'Program'], [ringkasProgram.kunjungan, 'Kunjungan'], [ringkasProgram.berjalan, 'Masih berjalan']]
+            : [[ringkas.total, 'PICA'], [ringkas.Done, 'Selesai'], [ringkas['Working on it'] + ringkas.Stuck, 'Masih berjalan']]}
           slides={modeProgram
             ? programTersaring.map((g) => ({
               key: g.key, judul: g.nama, meta: `${g.kunjungan.length} kunjungan · ${g.pics.join(', ') || 'Belum ada PIC'}`,

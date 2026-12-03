@@ -1297,7 +1297,7 @@ main:focus { outline: none; }
 .pres-sampul { justify-content: center; }
 .pres-sampul h2 { font-size: clamp(26px, 3.6vw, 52px); line-height: 1.12; max-width: 900px; }
 .pres-sampul-periode { font-size: clamp(18px, 2vw, 28px); font-weight: 600; color: var(--accent); }
-.pres-angka { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; max-width: 980px; }
+.pres-angka { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 760px; }
 .pres-angka div { background: #f6f8f5; border-radius: 12px; padding: clamp(12px, 1.4vw, 18px); display: flex; flex-direction: column; gap: 4px; }
 .pres-angka b { font-size: clamp(20px, 2.4vw, 34px); color: var(--teal-900); letter-spacing: -0.01em; }
 .pres-angka span { font-size: 13px; color: var(--ink-soft); font-weight: 500; }
@@ -1327,7 +1327,7 @@ main:focus { outline: none; }
   .pres-grid { grid-template-columns: 1fr; flex: none; }
   .pres-pc { grid-template-rows: none; }
   .pres-hasil, .pres-pi, .pres-ca { overflow: visible; }
-  .pres-angka { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pres-angka { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pres-daftar { grid-template-columns: 1fr; }
   .pres-slide-badge { align-items: flex-start; flex-direction: row; flex-wrap: wrap; }
   .pres-petunjuk { display: none; }
@@ -1370,11 +1370,13 @@ main:focus { outline: none; }
   .pica-filter-atas .segmented button { flex: 1; }
 }
 
-/* Kartu angka: selalu 4 sejajar atau 2x2, tidak 3+1 */
-.pica-page .stat-grid.pica-stat { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Kartu angka: 3 sejajar; di HP kartu pertama selebar penuh lalu 2 di bawahnya */
+.pica-page .stat-grid.pica-stat { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .pica-page .stat-grid.pica-stat .stat { min-height: 0; }
-@media (max-width: 1100px) { .pica-page .stat-grid.pica-stat { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 420px) { .pica-page .stat-grid.pica-stat .stat-value { font-size: 22px; } }
+@media (max-width: 560px) {
+  .pica-page .stat-grid.pica-stat { grid-template-columns: 1fr 1fr; }
+  .pica-page .stat-grid.pica-stat .stat:first-child { grid-column: 1 / -1; }
+}
 
 .pica-info { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 14px; border-radius: 10px; background: var(--plan-soft); color: var(--plan); font-size: 13.5px; font-weight: 500; }
 .pica-info span { flex: 1; }
