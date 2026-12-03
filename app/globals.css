@@ -1478,3 +1478,55 @@ main:focus { outline: none; }
 .pres-pc-item .pres-pi h3, .pres-pc-item .pres-ca h3 { margin: 2px 0 0; }
 .pres-slide.prog .pres-kaki .pica-foto-strip.besar button { width: clamp(72px, 7vw, 120px); height: clamp(50px, 4.8vw, 82px); }
 @media (max-width: 900px) { .pres-slide.prog .pres-slide-badge { max-width: none; justify-content: flex-start; } }
+
+/* Kartu PICA: alur periode -> yang terlibat -> kegiatan -> hasil -> PI/CA */
+.pica-alur { margin: 0 0 14px; display: grid; gap: 0; border-top: 1px solid var(--line); }
+.pica-alur-baris { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.pica-alur-baris dt { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.05em; padding-top: 2px; }
+.pica-alur-baris dd { margin: 0; min-width: 0; font-size: 13.5px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+.pica-alur-baris dd p { margin: 0; white-space: pre-line; }
+.pica-tgl { font-weight: 700; }
+.pica-redup { color: var(--ink-faint); }
+.pica-lokasi { display: inline-flex; align-items: flex-start; gap: 4px; margin-left: 14px; color: var(--ink-soft); }
+.pica-lokasi svg { flex: none; margin-top: 4px; }
+.pica-terlibat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.pica-terlibat > span:not(.pica-pic) { color: var(--ink-soft); }
+.pica-alur-isi.ringkas { max-height: 15.5em; overflow: hidden; position: relative; }
+.pica-alur-isi.ringkas::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3.5em; background: linear-gradient(to bottom, transparent, var(--paper)); pointer-events: none; }
+.pica-card > .pica-toggle { margin: -4px 0 14px; }
+.pica-card .pica-card-foot { align-items: flex-start; }
+.pica-card .pica-card-foot .pica-foto-wrap { margin-top: 0; flex: 1 1 420px; min-width: 0; }
+.pica-card .pica-card-foot .pica-fakta { flex: 0 1 auto; }
+@media (max-width: 640px) {
+  .pica-alur-baris { grid-template-columns: 1fr; padding: 9px 0; }
+  .pica-lokasi { display: flex; margin: 4px 0 0; }
+}
+@media print {
+  .pica-alur-isi.ringkas { max-height: none; overflow: visible; }
+  .pica-alur-isi.ringkas::after { display: none; }
+}
+.pres-alur { display: grid; gap: 6px; margin: 0 0 16px; padding-bottom: 14px; border-bottom: 1px dashed var(--line); }
+.pres-alur div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 12px; }
+.pres-alur dt { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.05em; padding-top: 3px; }
+.pres-alur dd { margin: 0; font-size: clamp(13px, 1.05vw, 16px); font-weight: 600; overflow-wrap: anywhere; }
+.pres-hasil .pres-kegiatan + h3 { margin-top: 18px; }
+@media (max-width: 640px) { .pres-alur div { grid-template-columns: 1fr; gap: 0; } }
+
+/* Impor foto massal PICA */
+.pica-impor { max-width: 620px; }
+.pica-impor-intro { font-size: 13.5px; color: var(--ink-soft); line-height: 1.55; margin: 0 0 14px; }
+.pica-impor-intro code { font-size: 12.5px; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; color: var(--ink); }
+.pica-impor-pilih { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; border: 1.5px dashed var(--line-strong, var(--line)); border-radius: 10px; color: var(--accent); font-weight: 600; font-size: 14px; cursor: pointer; margin-bottom: 14px; }
+.pica-impor-pilih:hover, .pica-impor-pilih:focus-within { background: var(--accent-soft); border-color: var(--accent); }
+.pica-impor-pilih input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.pica-impor-ringkas p { margin: 0 0 6px; font-size: 14px; }
+.pica-impor-daftar { list-style: none; margin: 10px 0 0; padding: 0; max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.pica-impor-daftar li { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.pica-impor-daftar li:last-child { border-bottom: 0; }
+.pica-impor-bln { color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.pica-impor-prog { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pica-impor-n { font-weight: 600; color: var(--ink-soft); }
+.pica-impor-jalan p { margin: 8px 0 0; font-size: 14px; }
+.pica-impor-bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.pica-impor-bar span { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+.pica-impor-gagal { color: var(--bad, #b42318); }
