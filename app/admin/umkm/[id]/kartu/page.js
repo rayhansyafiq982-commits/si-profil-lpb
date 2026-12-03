@@ -57,8 +57,8 @@ export default function KartuProfilPage() {
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
             <img src="/logo-master.png" alt="Logo LPB" style={{ width: 50, height: 50 }} />
             <div>
-              <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, color: 'var(--teal-500)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>SI-PROFIL · Kartu Mitra Binaan</div>
-              <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, color: 'var(--ink-soft)' }}>LPB Pama Bessai Berinta</div>
+              <div style={{ fontFamily: 'var(--font-mono), ui-monospace, monospace', fontSize: 10, color: 'var(--teal-500)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>SI-PROFIL · Kartu Mitra Binaan</div>
+              <div style={{ fontFamily: 'var(--font-mono), ui-monospace, monospace', fontSize: 10, color: 'var(--ink-soft)' }}>LPB Pama Bessai Berinta</div>
             </div>
           </div>
           {qrDataUrl && <img src={qrDataUrl} alt="QR" style={{ width: 70, height: 70 }} />}

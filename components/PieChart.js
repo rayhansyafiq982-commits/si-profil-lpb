@@ -70,7 +70,7 @@ export function PieLegend({ data }) {
         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5 }}>
           <span style={{ width: 11, height: 11, borderRadius: 3, background: d.color, flexShrink: 0 }} />
           <span style={{ flex: 1, color: 'var(--ink)' }}>{d.label}</span>
-          <span style={{ color: 'var(--ink-soft)', fontFamily: 'JetBrains Mono, monospace', fontSize: 11.5 }}>
+          <span style={{ color: 'var(--ink-soft)', fontFamily: 'var(--font-mono), ui-monospace, monospace', fontSize: 11.5 }}>
             {d.value} ({total > 0 ? ((d.value / total) * 100).toFixed(1) : '0.0'}%)
           </span>
         </div>

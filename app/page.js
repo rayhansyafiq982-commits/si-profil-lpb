@@ -5,6 +5,7 @@ import Link from 'next/link';
 import './landing.css';
 import MitraLogos from '../components/MitraLogos';
 import GaleriKegiatan from '../components/GaleriKegiatan';
+import Ms from '../components/Ms';
 
 const BAGIAN = [
   { id: 'beranda', label: 'Beranda' },
@@ -63,7 +64,7 @@ export default function LandingPage() {
             ))}
           </nav>
           <Link href="/admin/login" className="lp-btn-login">
-            <span className="ms" aria-hidden="true">login</span>
+            <Ms name="login" />
             <span className="lp-login-panjang">Masuk Fasilitator</span>
             <span className="lp-login-pendek">Masuk</span>
           </Link>
@@ -76,7 +77,7 @@ export default function LandingPage() {
           <div className="lp-blob2" />
           <div className="wrap lp-hero-in">
             <div className="lp-emblem">
-              <span className="ms" style={{ fontSize: 18, color: 'var(--primary)' }}>account_balance</span>
+              <Ms name="account_balance" style={{ fontSize: 18, color: 'var(--primary)' }} />
               <span className="t">SI-PROFIL • LPB Pama Bessai Berinta</span>
               <span className="b">Aktif 2026</span>
             </div>
@@ -87,18 +88,18 @@ export default function LandingPage() {
             </p>
 
             <div className="lp-reg">
-              <span className="lp-pill gold"><span className="ms">how_to_reg</span> Calon Mitra Baru</span>
+              <span className="lp-pill gold"><Ms name="how_to_reg" /> Calon Mitra Baru</span>
               <h2>Daftar sebagai UMKM Baru</h2>
               <p className="d">Isi data usaha Anda dalam lima langkah. Setelah selesai, Anda menerima link dan QR pribadi untuk memperbarui data kapan saja.</p>
               <div className="lp-checks">
-                <div><span className="ms">task_alt</span>Profil usaha</div>
-                <div><span className="ms">task_alt</span>Legalitas (PIRT, Halal, BPOM, NIB)</div>
-                <div><span className="ms">task_alt</span>Produk dan kemasan</div>
-                <div><span className="ms">task_alt</span>Program pelatihan</div>
+                <div><Ms name="task_alt" />Profil usaha</div>
+                <div><Ms name="task_alt" />Legalitas (PIRT, Halal, BPOM, NIB)</div>
+                <div><Ms name="task_alt" />Produk dan kemasan</div>
+                <div><Ms name="task_alt" />Program pelatihan</div>
               </div>
               <Link href="/daftar" className="lp-cta">
                 <span>Mulai Formulir Pendaftaran (5 Langkah)</span>
-                <span className="ms">arrow_forward</span>
+                <Ms name="arrow_forward" />
               </Link>
               <div className="lp-hint">Isian tersimpan otomatis di perangkat Anda</div>
             </div>
@@ -114,7 +115,7 @@ export default function LandingPage() {
         <section id="tentang" className="sec" style={{ paddingTop: 0 }}>
           <div className="wrap">
             <div className="lp-head-block">
-              <span className="lp-pill gold"><span className="ms">info</span> Tentang Kami</span>
+              <span className="lp-pill gold"><Ms name="info" /> Tentang Kami</span>
               <h2>Apa itu LPB Pama Bessai Berinta?</h2>
             </div>
             <div className="lp-about">
@@ -128,7 +129,7 @@ export default function LandingPage() {
                 </div>
               </div>
               <div className="lp-slogan-card">
-                <span className="ms" style={{ fontSize: 30, color: 'var(--primary-ct)' }}>phishing</span>
+                <Ms name="phishing" style={{ fontSize: 30, color: 'var(--primary-ct)' }} />
                 <div className="k">Prinsip Kami</div>
                 <h3>&ldquo;Beri Kail, Bukan Ikan&rdquo;</h3>
                 <p>Bantuan sesaat habis dalam sehari. Karena itu LPB membekali pelaku usaha dengan kemampuan, legalitas, dan kebiasaan mencatat usaha, supaya mereka mampu berdiri sendiri dan terus berkembang.</p>
@@ -140,14 +141,14 @@ export default function LandingPage() {
         <section id="pembinaan" className="sec lp-band">
           <div className="wrap">
             <div className="lp-head-block">
-              <span className="lp-pill teal"><span className="ms">school</span> Metode Pembinaan</span>
+              <span className="lp-pill teal"><Ms name="school" /> Metode Pembinaan</span>
               <h2>Seperti Apa Metode Pembinaannya?</h2>
               <p>Pembinaan berjalan bertahap lewat empat jenis program. Setiap keikutsertaan tercatat di profil UMKM, dan tingkat kemandirian usaha dinilai setiap tahun.</p>
             </div>
             <div className="lp-pillars">
               {PILAR.map((p, i) => (
                 <div key={p.judul} className="lp-pillar">
-                  <div className={`lp-ico ${p.warna}`}><span className="ms">{p.ico}</span></div>
+                  <div className={`lp-ico ${p.warna}`}><Ms name={p.ico} /></div>
                   <span className="k">Program 0{i + 1}</span>
                   <h3>{p.judul}</h3>
                   <p>{p.teks}</p>
@@ -178,7 +179,7 @@ export default function LandingPage() {
         <section id="kegiatan" className="sec">
           <div className="wrap">
             <div className="lp-head-block">
-              <span className="lp-pill gold"><span className="ms">photo_camera</span> Dokumentasi</span>
+              <span className="lp-pill gold"><Ms name="photo_camera" /> Dokumentasi</span>
               <h2>Kegiatan di Lapangan</h2>
               <p>Kegiatan pelatihan, pendampingan, dan pemasaran bersama UMKM binaan di Bontang dan Kutai Timur sepanjang 2026. Ketuk foto untuk melihat lebih besar.</p>
             </div>
@@ -189,14 +190,14 @@ export default function LandingPage() {
         <section id="faq" className="sec">
           <div className="wrap lp-faq-wrap">
             <div className="lp-head-block">
-              <span className="lp-pill gold"><span className="ms">help</span> Panduan</span>
+              <span className="lp-pill gold"><Ms name="help" /> Panduan</span>
               <h2>Pertanyaan Seputar SI-PROFIL</h2>
               <p>Jawaban singkat untuk calon dan pelaku UMKM binaan.</p>
             </div>
             <div className="lp-faq">
               {FAQ.map((f) => (
                 <details key={f.q}>
-                  <summary><span>{f.q}</span><span className="ms">expand_more</span></summary>
+                  <summary><span>{f.q}</span><Ms name="expand_more" /></summary>
                   <p>{f.a}</p>
                 </details>
               ))}
