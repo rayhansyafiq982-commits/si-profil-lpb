@@ -6,7 +6,7 @@ import { useRole } from '../../../lib/RoleContext';
 import { Segmented } from '../../../components/Motion';
 import Icon from '../../../components/Icon';
 import { LineChart, Legend } from '../../../components/Charts';
-import { BATAS, pct, nilaiTeks, bobotTeks, Scorecard, KeyFigures, IndikatorBars } from '../../../components/KpiReport';
+import { BATAS, pct, nilaiTeks, bobotTeks, Scorecard, KeyFigures, IndikatorBars, KomposisiBar, KontribusiBars } from '../../../components/KpiReport';
 import { BULAN, BULAN_PANJANG, angka } from '../../../lib/format';
 
 // Rumus sama dengan file "KPI LPB Pama Bessai Berinta" (form YDBA):
@@ -657,11 +657,18 @@ export default function KpiPage() {
           <section id="lap-ydba" className="panel kpi-panel kr-lap" aria-labelledby="ib-ydba">
             <div className="panel-head">
               <div>
-                <h2 id="ib-ydba">Capaian per indikator · YDBA</h2>
-                <p className="panel-sub">Realisasi {periode} terhadap target tahunan. Indikator 5.a–5.d adalah rincian UMKM Aktif dan tidak berbobot.</p>
+                <h2 id="ib-ydba">Skor KPI per indikator · YDBA</h2>
+                <p className="panel-sub">Realisasi {periode}. Tiap indikator menyumbang skor sesuai bobotnya; batang yang lebih panjang berarti bobot lebih besar.</p>
               </div>
             </div>
-            <IndikatorBars rows={[...ringkas.ydba.rows, ...ringkas.ydba.rowsDetail]} bulanKini={bulanKini} />
+            <KomposisiBar rows={ringkas.ydba.rows} total={skorYdba} />
+            <KontribusiBars rows={ringkas.ydba.rows} bulanKini={bulanKini} />
+            {ringkas.ydba.rowsDetail.length > 0 && (
+              <div className="kpi-blok">
+                <h3 className="kpi-subjudul">Rincian UMKM Aktif (tidak berbobot, tidak masuk total)</h3>
+                <IndikatorBars rows={ringkas.ydba.rowsDetail} bulanKini={bulanKini} tampilBobot={false} />
+              </div>
+            )}
           </section>
           <TabelKpi judul="YDBA" sub="Sumber: KPI Report YDBA."
             baris={laporan.ydba} detail={laporan.ydbaDetail} adminMode={edit} onManual={simpanManual} onPilih={presentasi ? null : pilih} pilihan={pilihan} />
@@ -670,11 +677,12 @@ export default function KpiPage() {
           <section id="lap-pama" className="panel kpi-panel kr-lap kr-break" aria-labelledby="ib-pama">
             <div className="panel-head">
               <div>
-                <h2 id="ib-pama">Capaian per indikator · PAMA</h2>
-                <p className="panel-sub">Realisasi {periode} terhadap target tahunan.</p>
+                <h2 id="ib-pama">Skor KPI per indikator · PAMA</h2>
+                <p className="panel-sub">Realisasi {periode}. Tiap indikator menyumbang skor sesuai bobotnya; batang yang lebih panjang berarti bobot lebih besar.</p>
               </div>
             </div>
-            <IndikatorBars rows={ringkas.pama.rows} bulanKini={bulanKini} />
+            <KomposisiBar rows={ringkas.pama.rows} total={skorPama} />
+            <KontribusiBars rows={ringkas.pama.rows} bulanKini={bulanKini} />
           </section>
           <TabelKpi judul="PAMA" sub="Sumber: Laporan Pencapaian KPI PAMA."
             baris={laporan.pama} adminMode={edit} onManual={simpanManual} onPilih={presentasi ? null : pilih} pilihan={pilihan} />
