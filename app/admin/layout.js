@@ -11,6 +11,7 @@ const MENU = [
     grup: 'Laporan',
     items: [
       { href: '/admin/dashboard', label: 'Dashboard', icon: 'ringkasan' },
+      { href: '/admin/kpi', label: 'KPI', icon: 'target' },
       { href: '/admin/statistik', label: 'Statistik', icon: 'statistik' },
       { href: '/admin/wilayah', label: 'Rekap Wilayah', icon: 'wilayah' },
     ],
