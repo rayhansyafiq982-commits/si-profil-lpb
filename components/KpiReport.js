@@ -153,6 +153,7 @@ export function IndikatorBars({ rows, bulanKini, tampilBobot = true }) {
                   <span className="ib-judul">{r.nama}</span>
                   <span className="ib-meta">
                     {nilaiTeks(r.total, r.satuan)} dari {nilaiTeks(r.target, r.satuan)} {r.satuan}
+                    {r.capai > BATAS && r.bobot != null && <> · dihitung {pct(BATAS, 0)}</>}
                     {tampilBobot && r.bobot != null && <> · bobot {bobotTeks(r.bobot)} · kontribusi {pct(r.skor)}</>}
                   </span>
                 </span>
@@ -176,8 +177,103 @@ export function IndikatorBars({ rows, bulanKini, tampilBobot = true }) {
         <span><i className="ib-key fill" /> Realisasi</span>
         <span><i className="ib-key target" /> Target tahunan</span>
         {adaRencana && <span><i className="ib-key plan" /> Rencana s.d. {bulanKini}</span>}
-        <span className="kr-muted">Capaian di atas 125% dihitung 125% (sesuai rumus KPI).</span>
+        {tampilBobot && <span className="kr-muted">Capaian di atas 125% dihitung 125% (sesuai rumus KPI).</span>}
       </div>
+    </div>
+  );
+}
+
+// Teks capaian, dengan catatan bila melewati batas rumus (125%).
+export function capaianTeks(c) {
+  return c > BATAS ? `${pct(c, 0)}, dihitung ${pct(BATAS, 0)}` : pct(c, 0);
+}
+
+/**
+ * Komposisi Total Achievement: satu batang berisi kontribusi tiap indikator (lebar = skor berbobot).
+ * Skala 0–125%, garis 100% = target total. Nomor indikator tertulis di segmen.
+ */
+export function KomposisiBar({ rows, total }) {
+  const on = useMounted();
+  const w = (v) => `${(Math.min(v, BATAS) / BATAS) * 100}%`;
+  return (
+    <div className="kb">
+      <div className="kb-head">
+        <span>Komposisi total achievement</span>
+        <strong>{pct(total)}</strong>
+      </div>
+      <div className="kb-track" role="img"
+        aria-label={`Total achievement ${pct(total)}, terdiri dari ${rows.map((r) => `${r.nama} ${pct(r.skor)}`).join(', ')}`}>
+        {rows.map((r, i) => (
+          <span key={r.kode} className={`kb-seg ${i % 2 ? 'b' : 'a'}`} style={{ width: on ? w(r.skor) : 0 }}
+            title={`${r.nomor}. ${r.nama}: ${pct(r.skor)} dari bobot ${bobotTeks(r.bobot)}`}>
+            <span>{r.nomor}</span>
+          </span>
+        ))}
+        <span className="kb-target" style={{ left: w(1) }} />
+      </div>
+      <div className="kb-skala" aria-hidden="true">
+        <span style={{ left: 0 }}>0%</span>
+        <span style={{ left: w(0.5) }}>50%</span>
+        <span className="t" style={{ left: w(1) }}>Target 100%</span>
+        <span style={{ left: '100%' }}>125%</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Skor berbobot per indikator. Semua batang memakai skala yang sama (poin KPI),
+ * jadi panjang lintasan = bobot × 125% (nilai maksimum), garis = bobot (100% target), isi = kontribusi.
+ */
+export function KontribusiBars({ rows, bulanKini }) {
+  const on = useMounted();
+  const skala = Math.max(...rows.map((r) => Number(r.bobot || 0)), 0.01) * BATAS;
+  const w = (v) => `${(Math.max(v, 0) / skala) * 100}%`;
+  const adaRencana = rows.some((r) => r.rencanaKini != null);
+  return (
+    <div className="ib kt">
+      <div className="kt-kolom" aria-hidden="true">
+        <span>Indikator</span><span>Kontribusi terhadap total achievement</span><span className="r">Skor / bobot</span>
+      </div>
+      <ol className="ib-list">
+        {rows.map((r) => {
+          const st = statusCapai(r.capai);
+          const bobot = Number(r.bobot || 0);
+          const rencana = r.rencanaKini == null ? null : Math.min(r.rencanaKini, BATAS) * bobot;
+          return (
+            <li key={r.kode} className="ib-row">
+              <div className="ib-nama">
+                <span className="ib-no">{r.nomor}</span>
+                <span>
+                  <span className="ib-judul">{r.nama}</span>
+                  <span className="ib-meta">
+                    {nilaiTeks(r.total, r.satuan)} dari {nilaiTeks(r.target, r.satuan)} {r.satuan} · capaian {capaianTeks(r.capai)}
+                  </span>
+                </span>
+              </div>
+              <div className="ib-track kt-track" role="img"
+                aria-label={`${r.nama}: kontribusi ${pct(r.skor)} dari bobot ${bobotTeks(bobot)}`}>
+                <span className="kt-lintas" style={{ width: w(bobot * BATAS) }} />
+                <span className="kt-bobot" style={{ width: w(bobot) }} />
+                <span className={`ib-fill ${st.k}`} style={{ width: on ? w(r.skor) : 0 }} />
+                <span className="ib-target" style={{ left: w(bobot) }} />
+                {rencana != null && <span className="ib-plan" style={{ left: w(rencana) }} />}
+              </div>
+              <div className="ib-nilai">
+                <span className="kt-skor"><strong className={`kr-${st.k}`}>{pct(r.skor)}</strong><span> / {bobotTeks(bobot)}</span></span>
+                <StatusChip status={st} kecil />
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="ib-legend">
+        <span><i className="ib-key fill" /> Kontribusi (skor berbobot)</span>
+        <span><i className="ib-key target" /> Bobot = skor penuh bila target 100%</span>
+        <span><i className="ib-key lintas" /> Maksimum (capaian 125%)</span>
+        {adaRencana && <span><i className="ib-key plan" /> Rencana s.d. {bulanKini}</span>}
+      </div>
+      <p className="kt-rumus">Skor = min(realisasi ÷ target, 125%) × bobot. Total achievement = jumlah skor semua indikator.</p>
     </div>
   );
 }
