@@ -36,6 +36,7 @@ const PATHS = {
   daftar: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   kotak: 'M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z',
   bawah: 'M6 9l6 6 6-6',
+  layar: 'M3 4h18v12H3V4Zm9 12v4m-4 0h8',
 };
 
 export default function Icon({ name, size = 18, strokeWidth = 1.8, style }) {
