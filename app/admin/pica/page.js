@@ -96,6 +96,7 @@ export default function PicaPage() {
   const [menghapus, setMenghapus] = useState(false);
   const [presentasi, setPresentasi] = useState(false);
   const [lihatFoto, setLihatFoto] = useState(null); // {fotos, i}
+  const [impor, setImpor] = useState(false);
   const pembukaRef = useRef(null);
   const periodeBerikut = useRef(null);
 
@@ -365,6 +366,7 @@ export default function PicaPage() {
             title={jumlahTampil === 0 ? 'Tidak ada PICA untuk dipresentasikan pada pilihan ini' : undefined}>
             <Icon name="layar" size={16} /> Mode presentasi
           </button>
+          {isAdmin && <button type="button" className="btn-secondary" onClick={(e) => { pembukaRef.current = e.currentTarget; setImpor(true); }}><Icon name="kamera" size={16} /> Impor foto</button>}
           {isAdmin && <button type="button" className="btn-primary" onClick={(e) => bukaForm(null, e)}><Icon name="tambah" size={16} /> Tambah PICA</button>}
         </div>
       </header>
@@ -519,6 +521,197 @@ export default function PicaPage() {
       )}
 
       {lihatFoto && <Lightbox fotos={lihatFoto.fotos} awal={lihatFoto.i} onTutup={() => setLihatFoto(null)} />}
+      {impor && <ImporFoto rows={rows} foto={foto} onSelesai={muatFoto}
+        onTutup={(hasil) => {
+          setImpor(false);
+          if (hasil?.berhasil) setInfo(`${hasil.berhasil} foto dokumentasi berhasil diimpor.`);
+          requestAnimationFrame(() => pembukaRef.current?.focus());
+        }} />}
+    </div>
+  );
+}
+
+/* ---------- Impor foto massal ---------- */
+
+// Nama file menentukan PICA tujuan: "pica-<id>-<nomor>.jpg" (mis. pica-33-0.jpg).
+// Dipakai untuk memindahkan dokumentasi dari sheet PICA sekaligus, tanpa unggah satu per satu.
+const POLA_IMPOR = /(?:^|\/)pica-(\d+)-(\d+)\.(jpe?g|png|webp)$/i;
+const TIPE_FOTO = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+
+// Pembaca ZIP sederhana (tanpa pustaka): mendukung entri tersimpan (stored) dan deflate.
+async function bacaZip(file) {
+  const buf = await file.arrayBuffer();
+  const dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error(`${file.name} bukan file ZIP yang valid.`);
+  const jumlah = dv.getUint16(eocd + 10, true);
+  let pos = dv.getUint32(eocd + 16, true);
+  const dekode = new TextDecoder();
+  const hasil = [];
+  for (let n = 0; n < jumlah; n++) {
+    if (dv.getUint32(pos, true) !== 0x02014b50) break;
+    const metode = dv.getUint16(pos + 10, true);
+    const ukuran = dv.getUint32(pos + 20, true);
+    const pNama = dv.getUint16(pos + 28, true);
+    const pEkstra = dv.getUint16(pos + 30, true);
+    const pKomen = dv.getUint16(pos + 32, true);
+    const lokal = dv.getUint32(pos + 42, true);
+    const nama = dekode.decode(new Uint8Array(buf, pos + 46, pNama));
+    pos += 46 + pNama + pEkstra + pKomen;
+    if (!POLA_IMPOR.test(nama)) continue;
+    const mulai = lokal + 30 + dv.getUint16(lokal + 26, true) + dv.getUint16(lokal + 28, true);
+    const data = new Blob([buf.slice(mulai, mulai + ukuran)]);
+    let isi;
+    if (metode === 0) isi = data;
+    else if (metode === 8 && typeof DecompressionStream !== 'undefined') isi = await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    else throw new Error(`Format kompresi di ${file.name} tidak didukung. Ekstrak dulu lalu pilih foto-fotonya.`);
+    hasil.push({ nama, blob: isi });
+  }
+  return hasil;
+}
+
+function ImporFoto({ rows, foto, onTutup, onSelesai }) {
+  const [rencana, setRencana] = useState(null); // {grup:[{p, item:[]}], lewat:[], sudah:n}
+  const [membaca, setMembaca] = useState(false);
+  const [galat, setGalat] = useState('');
+  const [jalan, setJalan] = useState(null); // {selesai, total, gagal:[]}
+  const [beres, setBeres] = useState(null);
+  const sibuk = membaca || (jalan && !beres);
+  const tutup = useCallback(() => { if (!sibuk) onTutup(beres); }, [sibuk, onTutup, beres]);
+  useEscape(true, tutup);
+
+  async function pilih(e) {
+    const files = [...(e.target.files || [])];
+    e.target.value = '';
+    if (!files.length) return;
+    setMembaca(true); setGalat(''); setRencana(null); setBeres(null); setJalan(null);
+    try {
+      const entri = [];
+      for (const f of files) {
+        if (/\.zip$/i.test(f.name) || f.type === 'application/zip' || f.type === 'application/x-zip-compressed') entri.push(...await bacaZip(f));
+        else entri.push({ nama: f.name, blob: f });
+      }
+      const byId = {};
+      rows.forEach((r) => { byId[r.id] = r; });
+      const grup = {};
+      const lewat = [];
+      let sudah = 0;
+      entri.forEach(({ nama, blob }) => {
+        const m = nama.match(POLA_IMPOR);
+        const p = m && byId[Number(m[1])];
+        if (!p) { lewat.push(nama.split('/').pop()); return; }
+        const ext = m[3].toLowerCase() === 'jpeg' ? 'jpg' : m[3].toLowerCase();
+        const path = `${p.tahun}/${p.id}/impor-${Number(m[2])}.${ext}`;
+        if ((foto[p.id] || []).some((f) => f.path === path)) { sudah++; return; }
+        const g = (grup[p.id] = grup[p.id] || { p, item: [] });
+        if (!g.item.some((x) => x.path === path)) g.item.push({ path, blob, no: Number(m[2]), tipe: TIPE_FOTO[ext] });
+      });
+      const list = Object.values(grup).sort((a, b) => (a.p.tahun - b.p.tahun) || ((a.p.urutan ?? 0) - (b.p.urutan ?? 0)));
+      list.forEach((g) => g.item.sort((a, b) => a.no - b.no));
+      setRencana({ grup: list, lewat, sudah });
+    } catch (er) {
+      setGalat(er.message || 'File tidak bisa dibaca.');
+    }
+    setMembaca(false);
+  }
+
+  async function unggah() {
+    const tugas = [];
+    rencana.grup.forEach((g) => {
+      const awal = (foto[g.p.id] || []).length;
+      g.item.forEach((it, k) => tugas.push({ ...it, pica_id: g.p.id, urutan: awal + k }));
+    });
+    const gagal = [];
+    let selesai = 0;
+    setJalan({ selesai, total: tugas.length, gagal });
+    let idx = 0;
+    async function pekerja() {
+      while (idx < tugas.length) {
+        const t = tugas[idx++];
+        try {
+          let blob = t.blob;
+          let tipe = t.tipe;
+          if (blob.size > 4.5 * 1024 * 1024) { blob = await kecilkanFoto(blob); tipe = 'image/jpeg'; }
+          const up = await supabase.storage.from(BUCKET).upload(t.path, blob, { contentType: tipe, upsert: false });
+          if (up.error && !/exist|duplicate/i.test(up.error.message || '')) throw up.error;
+          const { error } = await supabase.from('pica_foto').upsert({ pica_id: t.pica_id, path: t.path, urutan: t.urutan }, { onConflict: 'path', ignoreDuplicates: true });
+          if (error) throw error;
+        } catch (er) {
+          gagal.push({ path: t.path, pesan: pesanGagal(er) });
+        }
+        selesai++;
+        setJalan({ selesai, total: tugas.length, gagal: [...gagal] });
+      }
+    }
+    await Promise.all([pekerja(), pekerja(), pekerja()]);
+    setBeres({ berhasil: tugas.length - gagal.length, gagal });
+    onSelesai();
+  }
+
+  const totalFoto = rencana ? rencana.grup.reduce((n, g) => n + g.item.length, 0) : 0;
+  return (
+    <div className="pica-overlay" onClick={tutup}>
+      <div className="card pica-dialog pica-impor" role="dialog" aria-modal="true" aria-labelledby="impor-judul" onClick={(e) => e.stopPropagation()}>
+        <div className="pica-form-head">
+          <h3 id="impor-judul">Impor foto dokumentasi</h3>
+          <button type="button" className="btn-ghost btn-sm" onClick={tutup} aria-label="Tutup" disabled={sibuk}><Icon name="silang" size={17} /></button>
+        </div>
+        <p className="pica-impor-intro">
+          Pilih file ZIP atau beberapa foto sekaligus. Setiap foto masuk otomatis ke PICA sesuai nama filenya
+          (<code>pica-ID-nomor.jpg</code>). Foto yang sudah pernah diimpor akan dilewati.
+        </p>
+        {!jalan && (
+          <label className="pica-impor-pilih">
+            <input type="file" accept=".zip,application/zip,image/jpeg,image/png,image/webp" multiple onChange={pilih} disabled={membaca} />
+            <Icon name="unduh" size={18} /> <span>{membaca ? 'Membaca file…' : rencana ? 'Pilih file lain' : 'Pilih ZIP atau foto'}</span>
+          </label>
+        )}
+        <FormAlert pesan={galat} />
+        {rencana && !jalan && (
+          <div className="pica-impor-ringkas" role="status">
+            {totalFoto > 0
+              ? <p><strong>{totalFoto} foto</strong> siap diimpor ke <strong>{rencana.grup.length} PICA</strong>.</p>
+              : <p>Tidak ada foto baru untuk diimpor.</p>}
+            {rencana.sudah > 0 && <p className="hint">{rencana.sudah} foto sudah ada, dilewati.</p>}
+            {rencana.lewat.length > 0 && <p className="hint">{rencana.lewat.length} file tidak cocok dengan PICA mana pun dan dilewati: {rencana.lewat.slice(0, 4).join(', ')}{rencana.lewat.length > 4 ? '…' : ''}</p>}
+            {totalFoto > 0 && (
+              <ul className="pica-impor-daftar">
+                {rencana.grup.map((g) => (
+                  <li key={g.p.id}>
+                    <span className="pica-impor-bln">{labelPeriode(g.p, true)} {g.p.tahun}</span>
+                    <span className="pica-impor-prog">{g.p.program}</span>
+                    <span className="pica-impor-n">{g.item.length} foto</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {jalan && (
+          <div className="pica-impor-jalan" role="status" aria-live="polite">
+            <div className="pica-impor-bar" aria-hidden="true"><span style={{ width: `${Math.round((jalan.selesai / Math.max(1, jalan.total)) * 100)}%` }} /></div>
+            <p>{beres
+              ? `${beres.berhasil} dari ${jalan.total} foto berhasil diimpor.`
+              : `Mengunggah ${jalan.selesai} dari ${jalan.total} foto…`}</p>
+            {jalan.gagal.length > 0 && (
+              <p className="pica-impor-gagal">{jalan.gagal.length} foto gagal: {jalan.gagal[0].pesan}{beres ? ' Pilih file yang sama lagi untuk mencoba ulang; foto yang sudah masuk akan dilewati.' : ''}</p>
+            )}
+          </div>
+        )}
+        <div className="pica-form-aksi">
+          {beres
+            ? <button type="button" className="btn-primary" onClick={tutup} autoFocus>Selesai</button>
+            : <>
+                <button type="button" className="btn-secondary" onClick={tutup} disabled={sibuk}>Batal</button>
+                <button type="button" className="btn-primary" onClick={unggah} disabled={sibuk || !totalFoto} aria-busy={Boolean(jalan)}>
+                  <Icon name="kamera" size={16} /> {jalan ? 'Mengunggah…' : totalFoto ? `Impor ${totalFoto} foto` : 'Impor foto'}
+                </button>
+              </>}
+        </div>
+      </div>
     </div>
   );
 }
@@ -583,51 +776,75 @@ function AksiAdmin({ judul, onUbah, onHapus }) {
   );
 }
 
+// Isi kartu mengikuti urutan kalimat PICA di sheet: periode, siapa yang terlibat,
+// kegiatan, hasil kegiatan, baru problem identification & corrective action.
+const BATAS_RINGKAS = 9; // baris kegiatan + hasil sebelum dipotong
+function perkiraanBaris(t) {
+  return (t || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 80)), 0);
+}
+
 function PicaCard({ p, pic, isAdmin, fotos, programResmi, onFoto, onUbah, onHapus }) {
   const [buka, setBuka] = useState(false);
   const { kegiatan, result } = useMemo(() => pisahHasil(p.hasil), [p.hasil]);
-  const idHasil = `hasil-${p.id}`;
+  const panjang = perkiraanBaris(kegiatan) + perkiraanBaris(result) > BATAS_RINGKAS;
+  const idIsi = `isi-${p.id}`;
+  const periode = `${labelPeriode(p)} ${p.tahun}`;
   return (
     <article className="pica-card" id={`pica-${p.id}`} tabIndex={-1} aria-labelledby={`judul-${p.id}`}>
       <header className="pica-card-head">
         <div className="pica-card-titel">
           <div className="pica-card-meta">
-            <span className="pica-periode">{labelPeriode(p)} {p.tahun}</span>
             <StatusBadge status={p.status} />
             {programResmi && normal(programResmi) !== normal(p.program) && <span className="pica-resmi" title="Program resmi AP & Budget">Program: {programResmi}</span>}
           </div>
           <h3 id={`judul-${p.id}`}>{p.program}</h3>
           {p.topik && p.topik !== p.program && <p className="pica-topik">{p.topik}</p>}
         </div>
-        <div className="pica-card-kanan">
-          <PicBadge pic={pic} />
-          {isAdmin && <AksiAdmin judul={p.program} onUbah={onUbah} onHapus={onHapus} />}
-        </div>
+        {isAdmin && <div className="pica-card-kanan"><AksiAdmin judul={p.program} onUbah={onUbah} onHapus={onHapus} /></div>}
       </header>
+
+      <dl className="pica-alur">
+        <div className="pica-alur-baris">
+          <dt>Periode</dt>
+          <dd>
+            <span className="pica-tgl">{p.tanggal_kegiatan || periode}</span>
+            {p.tanggal_kegiatan && !p.tanggal_kegiatan.includes(String(p.tahun)) && <span className="pica-redup"> · {periode}</span>}
+            {p.lokasi && <span className="pica-lokasi"><Icon name="wilayah" size={14} /> {p.lokasi}</span>}
+          </dd>
+        </div>
+        <div className="pica-alur-baris">
+          <dt>Yang terlibat</dt>
+          <dd className="pica-terlibat">
+            <PicBadge pic={pic} />
+            {p.peserta && <span>{p.peserta}</span>}
+          </dd>
+        </div>
+        <div id={idIsi} className={`pica-alur-isi ${panjang && !buka ? 'ringkas' : ''}`}>
+          <div className="pica-alur-baris">
+            <dt>Kegiatan</dt>
+            <dd>{kegiatan ? <p>{kegiatan}</p> : <p className="pica-nihil">{result ? 'Lihat hasil kegiatan.' : 'Belum dicatat.'}</p>}</dd>
+          </div>
+          <div className="pica-alur-baris">
+            <dt>Hasil kegiatan</dt>
+            <dd>{result ? <p>{result}</p> : <p className="pica-nihil">Belum ada hasil yang dicatat.</p>}</dd>
+          </div>
+        </div>
+      </dl>
+      {panjang && (
+        <button type="button" className="pica-toggle no-print" aria-expanded={buka} aria-controls={idIsi} onClick={() => setBuka((v) => !v)}>
+          {buka ? 'Ringkas kegiatan & hasil' : 'Baca selengkapnya'} <Icon name="bawah" size={15} style={{ transform: buka ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} />
+        </button>
+      )}
 
       <PcBlok p={p} />
 
       <footer className="pica-card-foot">
+        {fotos.length > 0 && <div className="pica-foto-wrap"><div className="pica-pc-label">Dokumentasi · {fotos.length} foto</div><FotoStrip fotos={fotos} onBuka={onFoto} maks={6} /></div>}
         <dl className="pica-fakta">
-          {p.lokasi && <div><dt>Lokasi</dt><dd>{p.lokasi}</dd></div>}
-          {p.tanggal_kegiatan && <div><dt>Tanggal</dt><dd>{p.tanggal_kegiatan}</dd></div>}
-          {p.peserta && <div className="lebar"><dt>Peserta</dt><dd>{p.peserta}</dd></div>}
           <div><dt>Sisa budget</dt><dd className={adaAngka(p.sisa_budget) ? 'angka' : 'catatan'}>{teksBudget(p)}</dd></div>
           {p.lampiran_url && <div><dt>Lampiran</dt><dd><a href={p.lampiran_url} target="_blank" rel="noopener noreferrer">Buka lampiran <Icon name="tautan" size={13} /></a></dd></div>}
         </dl>
-        {p.hasil && (
-          <button type="button" className="pica-toggle no-print" aria-expanded={buka} aria-controls={idHasil} onClick={() => setBuka((v) => !v)}>
-            {buka ? 'Sembunyikan hasil kegiatan' : 'Lihat hasil kegiatan'} <Icon name="bawah" size={15} style={{ transform: buka ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} />
-          </button>
-        )}
       </footer>
-      {fotos.length > 0 && <div className="pica-foto-wrap"><div className="pica-pc-label">Dokumentasi · {fotos.length} foto</div><FotoStrip fotos={fotos} onBuka={onFoto} maks={6} /></div>}
-      {p.hasil && (
-        <div id={idHasil} className={`pica-hasil ${buka ? '' : 'tutup'}`}>
-          {kegiatan && <div><h4>Kegiatan</h4><p>{kegiatan}</p></div>}
-          <div><h4>Hasil</h4><p>{result}</p></div>
-        </div>
-      )}
     </article>
   );
 }
@@ -1209,15 +1426,19 @@ function SlidePica({ p, pic, fotos, bukaFoto }) {
       </div>
 
       <div className={`pres-grid ${tanpaPc ? 'tanpa-pc' : ''}`}>
-        <section className={`pres-hasil ${ukuran}`} aria-label="Hasil kegiatan" tabIndex={0}>
-          <h3>Hasil kegiatan</h3>
-          {result ? <p className="pres-result">{result}</p> : <p className="pica-nihil">Belum ada hasil yang dicatat.</p>}
+        <section className={`pres-hasil ${ukuran}`} aria-label="Kegiatan dan hasil" tabIndex={0}>
+          <dl className="pres-alur">
+            <div><dt>Periode</dt><dd>{p.tanggal_kegiatan || `${labelPeriode(p)} ${p.tahun}`}{p.lokasi ? ` · ${p.lokasi}` : ''}</dd></div>
+            <div><dt>Yang terlibat</dt><dd>{[pic.nama ? `${pic.nama} (PIC)` : '', p.peserta].filter(Boolean).join(' · ') || '—'}</dd></div>
+          </dl>
           {kegiatan && (
             <>
-              <h4>Kegiatan</h4>
+              <h3>Kegiatan</h3>
               <p className="pres-kegiatan">{kegiatan}</p>
             </>
           )}
+          <h3>Hasil kegiatan</h3>
+          {result ? <p className="pres-result">{result}</p> : <p className="pica-nihil">Belum ada hasil yang dicatat.</p>}
         </section>
         <div className="pres-pc">
           <section className="pres-pi">
@@ -1233,9 +1454,6 @@ function SlidePica({ p, pic, fotos, bukaFoto }) {
 
       <div className="pres-kaki">
         <dl className="pres-fakta">
-          <div><dt>Lokasi</dt><dd>{p.lokasi || '—'}</dd></div>
-          <div><dt>Tanggal</dt><dd>{p.tanggal_kegiatan || '—'}</dd></div>
-          <div className="lebar"><dt>Peserta</dt><dd>{p.peserta || '—'}</dd></div>
           <div><dt>Sisa budget</dt><dd>{teksBudget(p)}</dd></div>
         </dl>
         {fotos.length > 0 && <FotoStrip fotos={fotos} onBuka={(k) => bukaFoto(fotos, k)} maks={4} besar />}
