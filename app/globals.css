@@ -1184,23 +1184,6 @@ main:focus { outline: none; }
 .app-shell .btn-danger:hover:not(:disabled) { background: #96391f; }
 .app-shell .btn-danger:disabled, .app-shell .btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
 
-.pica-bulan { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; margin-bottom: 14px; scrollbar-width: thin; }
-.pica-bulan-btn {
-  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 7px 12px;
-  background: var(--paper); border: 1px solid var(--line-strong, var(--line)); border-radius: 999px;
-  font-size: 13px; font-weight: 600; color: var(--ink);
-}
-.pica-bulan-btn:hover { background: var(--accent-soft); }
-.pica-bulan-btn.kosong { color: var(--ink-faint); font-weight: 500; }
-.pica-bulan-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.pica-bulan-n { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #eef1ec; color: var(--ink-soft); font-size: 11.5px; text-align: center; }
-.pica-bulan-btn.on .pica-bulan-n { background: rgba(255,255,255,0.2); color: #fff; }
-.pica-bulan-btn.kosong .pica-bulan-n { background: transparent; }
-
-.pica-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
-.pica-toolbar .search-input { flex: 1 1 260px; min-width: 0; padding: 10px 12px; font-size: 16px; background: var(--paper); border: 1px solid var(--line-strong, var(--line)); border-radius: 8px; }
-.pica-toolbar select { flex: 0 1 200px; min-height: 44px; padding: 8px 10px; font-size: 16px; border: 1px solid var(--line-strong, var(--line)); border-radius: 8px; background: var(--paper); color: var(--ink); font-family: inherit; }
-
 .pica-grup { margin-bottom: 22px; }
 .pica-grup-judul { font-size: 18px; margin: 0 0 10px; display: flex; align-items: baseline; gap: 10px; }
 .pica-grup-judul span { font-family: var(--font-jakarta), system-ui, sans-serif; font-size: 12.5px; font-weight: 500; color: var(--ink-faint); }
@@ -1265,7 +1248,6 @@ main:focus { outline: none; }
   .pica-form-grid { grid-template-columns: 1fr 1fr; }
   .pica-form-grid.dua { grid-template-columns: 1fr; }
   .pica-card { padding: 16px; }
-  .pica-toolbar select { flex: 1 1 140px; }
 }
 
 /* Mode presentasi: layar penuh, satu PICA per slide */
@@ -1315,7 +1297,7 @@ main:focus { outline: none; }
 .pres-sampul { justify-content: center; }
 .pres-sampul h2 { font-size: clamp(26px, 3.6vw, 52px); line-height: 1.12; max-width: 900px; }
 .pres-sampul-periode { font-size: clamp(18px, 2vw, 28px); font-weight: 600; color: var(--accent); }
-.pres-angka { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; max-width: 980px; }
+.pres-angka { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 760px; }
 .pres-angka div { background: #f6f8f5; border-radius: 12px; padding: clamp(12px, 1.4vw, 18px); display: flex; flex-direction: column; gap: 4px; }
 .pres-angka b { font-size: clamp(20px, 2.4vw, 34px); color: var(--teal-900); letter-spacing: -0.01em; }
 .pres-angka span { font-size: 13px; color: var(--ink-soft); font-weight: 500; }
@@ -1345,7 +1327,7 @@ main:focus { outline: none; }
   .pres-grid { grid-template-columns: 1fr; flex: none; }
   .pres-pc { grid-template-rows: none; }
   .pres-hasil, .pres-pi, .pres-ca { overflow: visible; }
-  .pres-angka { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pres-angka { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pres-daftar { grid-template-columns: 1fr; }
   .pres-slide-badge { align-items: flex-start; flex-direction: row; flex-wrap: wrap; }
   .pres-petunjuk { display: none; }
@@ -1358,3 +1340,141 @@ main:focus { outline: none; }
   .pica-pi, .pica-ca { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .pica-list { gap: 10px; }
 }
+
+/* PICA tahap 2: panel filter, foto, rangkuman per program */
+.pica-filter { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px 16px; margin-bottom: 16px; }
+.pica-filter-atas { display: flex; justify-content: space-between; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.pica-filter-ket { font-size: 13px; color: var(--ink-soft); }
+.pica-filter-ket b { color: var(--ink); }
+.pica-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.pica-filter-grid { display: grid; grid-template-columns: 104px minmax(260px, 1.4fr) minmax(150px, 1fr) minmax(140px, 0.9fr) minmax(180px, 1.3fr); gap: 12px; align-items: end; }
+.pica-f { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.pica-f label { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.pica-f select, .pica-f input { width: 100%; min-height: 44px; padding: 8px 10px; font-size: 16px; font-family: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line-strong); border-radius: 8px; }
+.pica-f select:focus, .pica-f input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.pica-bulan-ctl { display: flex; align-items: stretch; }
+.pica-bulan-ctl select { border-radius: 0; border-left: 0; border-right: 0; flex: 1; min-width: 0; font-weight: 600; }
+.pica-bulan-ctl button { flex: 0 0 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line-strong); background: #f7f8f6; color: var(--accent); }
+.pica-bulan-ctl button:first-child { border-radius: 8px 0 0 8px; }
+.pica-bulan-ctl button:last-child { border-radius: 0 8px 8px 0; }
+.pica-bulan-ctl button:hover:not(:disabled) { background: var(--accent-soft); }
+.pica-bulan-ctl button:disabled { color: var(--ink-faint); opacity: 0.5; cursor: default; }
+@media (max-width: 1100px) {
+  .pica-filter-grid { grid-template-columns: 104px minmax(260px, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .pica-f-cari { grid-column: 1 / -1; }
+}
+@media (max-width: 680px) {
+  .pica-filter-grid { grid-template-columns: 1fr 1fr; }
+  .pica-f-bulan, .pica-f-cari { grid-column: 1 / -1; }
+  .pica-filter-atas .segmented { width: 100%; }
+  .pica-filter-atas .segmented button { flex: 1; }
+}
+
+/* Kartu angka: 3 sejajar; di HP kartu pertama selebar penuh lalu 2 di bawahnya */
+.pica-page .stat-grid.pica-stat { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pica-page .stat-grid.pica-stat .stat { min-height: 0; }
+@media (max-width: 560px) {
+  .pica-page .stat-grid.pica-stat { grid-template-columns: 1fr 1fr; }
+  .pica-page .stat-grid.pica-stat .stat:first-child { grid-column: 1 / -1; }
+}
+
+.pica-info { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 14px; border-radius: 10px; background: var(--plan-soft); color: var(--plan); font-size: 13.5px; font-weight: 500; }
+.pica-info span { flex: 1; }
+.pica-resmi { font-size: 12px; color: var(--ink-faint); }
+.pica-periode.manual { color: var(--ink-faint); }
+
+.pica-foto-wrap { margin-top: 14px; }
+.pica-foto-strip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.pica-foto-strip button { position: relative; display: block; width: 92px; height: 70px; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #eef1ec; }
+.pica-foto-strip.besar button { width: clamp(90px, 9vw, 150px); height: clamp(64px, 6.5vw, 104px); }
+.pica-foto-strip img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s; }
+.pica-foto-strip button:hover img { transform: scale(1.05); }
+.pica-foto-lagi { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(11,59,60,0.6); color: #fff; font-weight: 700; font-size: 16px; }
+.pica-foto-rusak { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 11px; color: var(--ink-faint); text-align: center; padding: 4px; }
+
+.pica-lightbox { position: fixed; inset: 0; z-index: 200; background: rgba(8,20,20,0.92); display: flex; align-items: center; justify-content: center; padding: 16px; outline: none; }
+.pica-lightbox-isi { max-width: min(1200px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; }
+.pica-lightbox img { max-width: 100%; max-height: calc(100vh - 110px); object-fit: contain; border-radius: 8px; display: block; margin: 0 auto; }
+.pica-lightbox-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #e6efee; font-size: 14px; }
+.pica-lightbox-bar button { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.08); color: #fff; }
+.pica-lightbox-bar button:hover { background: rgba(255,255,255,0.18); }
+
+.pica-form-foto { border: 1px dashed var(--line-strong); border-radius: 10px; padding: 12px 14px 14px; margin: 0 0 16px; }
+.pica-form-foto legend { font-size: 12.5px; font-weight: 600; color: var(--teal-900); padding: 0 4px; }
+.pica-form-foto-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.pica-form-foto-grid figure { position: relative; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.pica-form-foto-grid figure img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); display: block; }
+.pica-foto-x { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 0; background: rgba(20,24,22,0.7); color: #fff; }
+.pica-foto-x:hover { background: var(--bad); }
+.pica-foto-tag { position: absolute; top: 6px; left: 6px; font-size: 10.5px; font-weight: 700; background: var(--accent); color: #fff; padding: 2px 6px; border-radius: 5px; }
+.pica-form .pica-foto-ket { width: 100%; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 6px; font-family: inherit; }
+.pica-foto-tambah { aspect-ratio: 4 / 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1.5px dashed var(--accent); border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 12.5px; font-weight: 600; padding: 8px; text-align: center; }
+.pica-foto-tambah:hover { background: #d5e8e6; }
+
+/* Rangkuman per program */
+.pica-pics { gap: 10px 14px; }
+.pica-garis { list-style: none; margin: 4px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); position: relative; }
+.pica-garis::before { content: ''; position: absolute; left: 4%; right: 4%; top: 7px; height: 2px; background: var(--line); }
+.pica-garis li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pica-garis .titik { width: 16px; height: 16px; border-radius: 50%; background: var(--paper); border: 2px solid var(--line-strong); position: relative; }
+.pica-garis li.ada .titik { background: #d98a2b; border-color: #d98a2b; }
+.pica-garis li.ada.selesai .titik { background: var(--good); border-color: var(--good); }
+.pica-garis .lbl { font-size: 11px; color: var(--ink-faint); }
+.pica-garis li.ada .lbl { color: var(--ink); font-weight: 700; }
+.pica-garis.besar .titik { width: 20px; height: 20px; }
+.pica-garis.besar::before { top: 9px; }
+.pica-garis.besar .lbl { font-size: 13px; }
+.pica-prog-angka { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.pica-prog-angka div { background: #f6f8f5; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pica-prog-angka b { font-size: 17px; color: var(--ink); overflow-wrap: anywhere; }
+.pica-prog-angka span { font-size: 12px; color: var(--ink-soft); }
+.pica-prog-pc > .pica-pc-label { margin-bottom: 8px; }
+.pica-pc.kecil { margin-top: 10px; }
+.pica-pc.kecil p { font-size: 13px; }
+.pica-kunjungan { list-style: none; margin: 14px 0 0; padding: 0 0 0 18px; border-left: 2px solid var(--line); display: grid; gap: 18px; }
+.pica-kunjungan.tutup { display: none; }
+.pica-kunjungan > li { position: relative; }
+.pica-kunjungan > li::before { content: ''; position: absolute; left: -25px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--paper); }
+.pica-kunjungan > li:focus { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.pica-kunjungan-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.pica-kunjungan-head .pica-periode { margin-right: 8px; }
+.pica-kunjungan-judul { font-weight: 700; font-size: 14px; margin-top: 4px; }
+.pica-kunjungan-meta { font-size: 12.5px; color: var(--ink-faint); margin-top: 2px; }
+.pica-kunjungan-hasil { margin: 8px 0 0; font-size: 13.5px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.pica-kunjungan .pica-foto-strip { margin-top: 10px; }
+@media (max-width: 760px) {
+  .pica-prog-angka { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pica-garis .lbl { font-size: 9.5px; }
+  .pica-garis .titik { width: 12px; height: 12px; }
+  .pica-garis::before { top: 5px; }
+}
+
+/* Slide presentasi: kaki slide, rangkuman program */
+.pres-kaki { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px 24px; flex-wrap: wrap; padding-top: clamp(10px, 1.4vw, 18px); border-top: 1px solid var(--line); }
+.pres-kaki .pres-fakta { border-top: 0; padding-top: 0; flex: 1 1 420px; }
+.pres-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.pres-timeline li, .pres-pc-item { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 4px 12px; align-items: start; }
+.pres-tl-bulan { font-weight: 800; color: var(--accent); font-size: clamp(13px, 1vw, 15px); padding-top: 2px; }
+.pres-tl-judul { font-weight: 700; font-size: clamp(13px, 1vw, 15px); margin-bottom: 4px; }
+.pres-tl-judul span { font-weight: 500; color: var(--ink-faint); }
+.pres-pc-list { min-height: 0; overflow: auto; display: grid; gap: 12px; align-content: start; }
+.pres-pc-item .pres-pi, .pres-pc-item .pres-ca { grid-column: 2; padding: 10px 14px; border-left-width: 4px; }
+.pres-pc-item h3 { margin-bottom: 4px; }
+.pres-pc-item p { font-size: clamp(13px, 1.05vw, 16px) !important; }
+@media (max-width: 900px) { .pres-pc-list { overflow: visible; } }
+
+@media print {
+  .pica-page .pica-kunjungan.tutup { display: grid; }
+}
+
+/* Slide rangkuman program: lebih lega */
+.pres-slide.prog { gap: clamp(10px, 1.4vw, 16px); }
+.pres-slide.prog h2 { font-size: clamp(20px, 2.1vw, 32px); }
+.pres-slide.prog .pres-slide-badge { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 14px; max-width: 46%; }
+.pres-slide.prog .pica-garis { margin: 0; }
+.pres-pc-list { background: #fbfbfa; border: 1px solid var(--line); border-radius: 14px; padding: clamp(12px, 1.4vw, 18px); }
+.pres-pc-list > h3 { display: flex; align-items: center; gap: 8px; font-family: var(--font-jakarta), system-ui, sans-serif; font-size: clamp(13px, 1vw, 15px); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-soft); margin: 0 0 2px; }
+.pres-pc-item .pres-pi, .pres-pc-item .pres-ca { display: flex; gap: 10px; align-items: flex-start; }
+.pres-pc-item .pres-pi h3, .pres-pc-item .pres-ca h3 { margin: 2px 0 0; }
+.pres-slide.prog .pres-kaki .pica-foto-strip.besar button { width: clamp(72px, 7vw, 120px); height: clamp(50px, 4.8vw, 82px); }
+@media (max-width: 900px) { .pres-slide.prog .pres-slide-badge { max-width: none; justify-content: flex-start; } }

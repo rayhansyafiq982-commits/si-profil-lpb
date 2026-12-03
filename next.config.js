@@ -17,7 +17,8 @@ const securityHeaders = [
       "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''),
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
-      "img-src 'self' data: blob:",
+      // Foto dokumentasi PICA dimuat lewat signed URL Supabase Storage.
+      `img-src 'self' data: blob: ${SUPABASE}`,
       `connect-src 'self' ${SUPABASE} ${SUPABASE.replace('https', 'wss')}`,
       "media-src 'self' blob:",
       "frame-ancestors 'none'",
