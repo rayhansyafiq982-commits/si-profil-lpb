@@ -1047,7 +1047,7 @@ main:focus { outline: none; }
 }
 
 @media print {
-  @page { size: A4 landscape; margin: 12mm; }
+  @page { size: A4 portrait; margin: 12mm; } /* KPI menimpa jadi landscape di halamannya sendiri */
   .app-shell { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .kpi-ops { display: none !important; }
   .kr-cover { border: 0; border-bottom: 2px solid var(--accent); border-radius: 0; padding: 0 0 12px; }
@@ -1530,3 +1530,19 @@ main:focus { outline: none; }
 .pica-impor-bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .pica-impor-bar span { display: block; height: 100%; background: var(--accent); transition: width .2s; }
 .pica-impor-gagal { color: var(--bad, #b42318); }
+
+/* Cetak / PDF PICA: kartu selebar kertas A4 portrait, tidak terpotong di tengah bila muat.
+   Daftar dibuat blok biasa (bukan grid) karena Safari/iOS kurang patuh pada break-inside di item grid. */
+@media print {
+  .pica-page { max-width: none; }
+  .pica-page .page-head { margin-bottom: 8px; }
+  .pica-page .pica-list { display: block; }
+  .pica-page .pica-list > * { margin: 0 0 8mm; }
+  .pica-page .pica-card, .pica-page .pica-prog { break-inside: avoid; page-break-inside: avoid; box-shadow: none; padding: 12px 14px; }
+  .pica-page .pica-alur-baris { grid-template-columns: 30mm minmax(0, 1fr); padding: 6px 0; break-inside: avoid; }
+  .pica-page .pica-alur-baris dd, .pica-page .pica-pc p { font-size: 10.5pt; line-height: 1.45; }
+  .pica-page .pica-pc { grid-template-columns: 1fr 1fr; break-inside: avoid; }
+  .pica-page .pica-card-foot { break-inside: avoid; }
+  .pica-page .pica-foto-strip button { width: 26mm; height: 19mm; }
+  .pica-page .stat-grid.pica-stat { break-inside: avoid; break-after: avoid; }
+}

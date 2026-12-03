@@ -97,6 +97,23 @@ export default function PicaPage() {
   const [presentasi, setPresentasi] = useState(false);
   const [lihatFoto, setLihatFoto] = useState(null); // {fotos, i}
   const [impor, setImpor] = useState(false);
+  const [menyiapkanCetak, setMenyiapkanCetak] = useState(false);
+
+  // Foto dimuat lazy; sebelum cetak/PDF semua foto dimuat dulu supaya tidak tercetak kosong.
+  useEffect(() => {
+    const muatSemua = () => document.querySelectorAll('.pica-page img[loading="lazy"]').forEach((i) => { i.loading = 'eager'; });
+    window.addEventListener('beforeprint', muatSemua);
+    return () => window.removeEventListener('beforeprint', muatSemua);
+  }, []);
+  async function cetak() {
+    setMenyiapkanCetak(true);
+    const imgs = [...document.querySelectorAll('.pica-page img')];
+    imgs.forEach((i) => { i.loading = 'eager'; });
+    const tunggu = imgs.filter((i) => !i.complete).map((i) => new Promise((ok) => { i.addEventListener('load', ok, { once: true }); i.addEventListener('error', ok, { once: true }); }));
+    await Promise.race([Promise.all(tunggu), new Promise((ok) => setTimeout(ok, 6000))]);
+    setMenyiapkanCetak(false);
+    window.print();
+  }
   const pembukaRef = useRef(null);
   const periodeBerikut = useRef(null);
 
@@ -361,7 +378,7 @@ export default function PicaPage() {
           </p>
         </div>
         <div className="page-actions no-print">
-          <button type="button" className="btn-secondary" onClick={() => window.print()}><Icon name="cetak" size={16} /> Cetak</button>
+          <button type="button" className="btn-secondary" onClick={cetak} disabled={menyiapkanCetak} aria-busy={menyiapkanCetak}><Icon name="cetak" size={16} /> {menyiapkanCetak ? 'Menyiapkan…' : 'Cetak'}</button>
           <button type="button" className="btn-secondary" onClick={bukaPresentasi} disabled={jumlahTampil === 0}
             title={jumlahTampil === 0 ? 'Tidak ada PICA untuk dipresentasikan pada pilihan ini' : undefined}>
             <Icon name="layar" size={16} /> Mode presentasi
